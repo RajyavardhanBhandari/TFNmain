@@ -1,15 +1,15 @@
 # TFN Main — Role-aware ecosystem experience
 
-TFN Main is a startup ecosystem platform, separate from TFN News & Insights.
+TFN Main is the startup ecosystem platform. It is a separate product from TFN News & Insights.
 
-## UI/UX product model
+## Product model
 
-TFN uses a **shared platform with role-specific workspaces**. Each stakeholder gets dedicated navigation, dashboards, work queues and tools while sharing common platform foundations such as identity, global search, notifications, messaging infrastructure, discoverable public content, events and communities. Access is permission-controlled and is not granted merely by switching the visible workspace.
+TFN is one shared ecosystem with dedicated stakeholder workspaces. Every role gets its own navigation, dashboard priorities, tasks and tools. Shared platform foundations include identity, global search, notifications, common messaging infrastructure, public discovery, events and communities.
 
 ### Stakeholder workspaces
 
 - **Startup Enthusiast:** social discovery, following, public conversations, communities and events.
-- **Founder:** company workspace, runway and founder tools, fundraising discovery, hiring, collaboration and networking.
+- **Founder:** company workspace, founder toolkit, fundraising discovery, hiring, collaboration and networking.
 - **Investor / VC:** dealflow, founder discovery, investment interests, portfolio and investor networking.
 - **Incubator / Accelerator:** applications, portfolio companies, cohorts, programs, mentor network and events.
 - **E-Cell:** campus startup teams, competitions, campus events, communities and industry partners.
@@ -17,24 +17,36 @@ TFN uses a **shared platform with role-specific workspaces**. Each stakeholder g
 - **Professional / Service Provider:** professional profile, services, enquiries, projects and opportunities.
 - **TFN Admin:** role approvals, organization verification, moderation, platform oversight and analytics.
 
-### Shared foundations
+## Run the frontend preview
 
-- One person identity with multiple roles and organization affiliations.
-- Shared global search, notifications and message infrastructure.
-- Events and communities surfaced according to role permissions.
-- Role-aware visibility and separate dating, social and professional conversation contexts.
-- Mobile navigation that preserves the active workspace and important common journeys.
+The current repository is a static front-end preview with browser-local demo state.
 
-## Run the UI preview
+1. Clone the repository and check out the feature branch.
+2. From the repository root, run `python3 -m http.server 4173`.
+3. Open `http://localhost:4173`.
+4. Use the workspace switcher to inspect each stakeholder experience. Sample actions save to the current browser's local storage.
 
-This is a static front-end preview with browser-local demo state.
+The preview includes role-specific dashboards, Social, Discover, Connect, Match, Launchpad, Communities, Events, Opportunities, Messages, Founder Toolkit, Profiles & Identity, Live, Ask TFN, Settings and a TFN Learning launch placeholder. Demo-only actions include profile follows, public comments, connection requests where permitted, RSVPs, custom event/opportunity/community/Launchpad drafts, role requests, application interest, conversation blocking/reporting and local moderation review.
 
-1. Open `index.html` in a browser or serve this folder with any static server.
-2. Use the workspace switcher in the left sidebar (desktop) or menu icon (mobile) to inspect each stakeholder experience.
-3. Demo changes are saved only to the local browser.
+## Quality checks
 
-## Scope and release status
+Run:
 
-The UI demonstrates the intended screen hierarchy, navigation, role-based dashboards, module surfaces and representative interactions. It does not provide production authentication, backend authorization, server-persisted records, live messaging, real matching, payment, email delivery, moderation operations, AI inference, QR validation or admin execution. Never use this preview for actual member onboarding.
+```sh
+node --check app.js
+node scripts/ui-check.mjs
+```
 
-The role switcher is for design preview. Production workspaces must only be provisioned after server-side approval and permission checks.
+The GitHub Actions workflow runs these checks on pushes and pull requests.
+
+## Important release boundary
+
+This is **not a production social network yet**. All preview data is stored in one browser and is not shared between users. The repository does not currently contain a connected TFN Main authentication or database environment.
+
+The preview does not provide production authentication, server-side role authorization, database persistence, live messaging, real matching, payments, email delivery, working QR validation, push notifications, media storage, AI inference or real admin execution. Do not use it for real member onboarding or sensitive information.
+
+The role switcher is for design review only. Production workspaces must be provisioned only after server-side role and organization approval. See:
+- [Role experience matrix](docs/ROLE_EXPERIENCE_MATRIX.md)
+- [Design system](docs/DESIGN_SYSTEM.md)
+- [Backend implementation plan](docs/BACKEND_IMPLEMENTATION_PLAN.md)
+- [Production readiness](docs/PRODUCTION_READINESS.md)
