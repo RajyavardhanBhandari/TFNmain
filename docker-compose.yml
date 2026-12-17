@@ -1,0 +1,47 @@
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tfn_main
+      POSTGRES_USER: tfn_app
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tfn_app -d tfn_main"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - tfn_postgres:/var/lib/postgresql/data
+    networks:
+      - private
+
+  app:
+    build: .
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://tfn_app:\${POSTGRES_PASSWORD}@database:5432/tfn_main
+      DATABASE_SSL: disable
+      APP_ORIGINS: http://localhost:3000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      database:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    networks:
+      - private
+
+volumes:
+  tfn_postgres:
+
+networks:
+  private:
+    internal: true

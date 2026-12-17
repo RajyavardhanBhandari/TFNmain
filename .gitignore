@@ -1,0 +1,31 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+!.github/
+
+# Runtime / dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+coverage/
+*.log
+.DS_Store
+
+# Local data / backups
+*.dump
+*.sql.gz
+backups/
+uploads/
+storage/
+
+# Editors
+.vscode/
+.idea/
+*.swp
