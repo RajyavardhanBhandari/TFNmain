@@ -39,7 +39,7 @@ for (const required of [
 
 assert.match(js, /Attendance is yours to control\./);
 assert.match(js, /Separate contexts\. Mutual consent\./);
-assert.match(readme, /role-specific workspaces/i);
+assert.match(readme, /dedicated stakeholder workspaces|role-specific workspaces/i);
 assert.match(roleMatrix, /Startup Enthusiast/i);
 assert.match(backendPlan, /server-side/i);
 
