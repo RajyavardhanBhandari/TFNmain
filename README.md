@@ -1,50 +1,52 @@
-# TFN Main — The Founder Nation
+# TFN Main — Role-aware ecosystem experience
 
-TFN Main is the startup ecosystem platform for founders, investors, startups, incubators, E-Cells, organizations and startup enthusiasts. It is a separate product from TFN News & Insights.
+TFN Main is the startup ecosystem platform. It is a separate product from TFN News & Insights.
 
-## Run locally
+## Product model
 
-No build step or package installation is required.
+TFN is one shared ecosystem with dedicated stakeholder workspaces. Every role gets its own navigation, dashboard priorities, tasks and tools. Shared platform foundations include identity, global search, notifications, common messaging infrastructure, public discovery, events and communities.
 
-1. Open `index.html` in a browser, or run a local static server from this folder.
-2. The prototype stores demo interactions in browser `localStorage`.
-3. Use the left navigation (desktop) or bottom navigation (mobile) to explore modules.
+### Stakeholder workspaces
 
-## Included web experience
+- **Startup Enthusiast:** social discovery, following, public conversations, communities and events.
+- **Founder:** company workspace, founder toolkit, fundraising discovery, hiring, collaboration and networking.
+- **Investor / VC:** dealflow, founder discovery, investment interests, portfolio and investor networking.
+- **Incubator / Accelerator:** applications, portfolio companies, cohorts, programs, mentor network and events.
+- **E-Cell:** campus startup teams, competitions, campus events, communities and industry partners.
+- **Organization:** organization identity, people and members, jobs, events and partnerships.
+- **Professional / Service Provider:** professional profile, services, enquiries, projects and opportunities.
+- **TFN Admin:** role approvals, organization verification, moderation, platform oversight and analytics.
 
-- TFN Connect
-- TFN Match with separate Professional and Dating modes
-- TFN Social feed, post composer, appreciation, save and comment UI
-- Profiles & Identity
-- Launchpad / Products
-- Communities
-- Events
-- Opportunities
-- Messages with Primary / General / Requests inbox structure
-- Discover
-- Live
-- Ask TFN
-- Responsive desktop, tablet and mobile layouts
+## Run the frontend preview
 
-## Important implementation status
+The current repository is a static front-end preview with browser-local demo state.
 
-This repository currently contains a **front-end interactive prototype**. The demo has seeded sample data and local browser state. It is not yet connected to production authentication, a backend database, real-time messaging, payment or email services, AI inference, push notifications, QR check-in, or TFN moderation workflows. Do not treat demo actions as actual member actions.
+1. Clone the repository and check out the feature branch.
+2. From the repository root, run `python3 -m http.server 4173`.
+3. Open `http://localhost:4173`.
+4. Use the workspace switcher to inspect each stakeholder experience. Sample actions save to the current browser's local storage.
 
-## Production architecture to implement next
+The preview includes role-specific dashboards, Social, Discover, Connect, Match, Launchpad, Communities, Events, Opportunities, Messages, Founder Toolkit, Profiles & Identity, Live, Ask TFN, Settings and a TFN Learning launch placeholder. Demo-only actions include profile follows, public comments, connection requests where permitted, RSVPs, custom event/opportunity/community/Launchpad drafts, role requests, application interest, conversation blocking/reporting and local moderation review.
 
-- Shared identity and authentication service; one account can hold multiple roles and organization affiliations.
-- Role / organization verification, invitation and approval workflows, policy-based permissions and audit logs.
-- API-backed profiles, posts, reactions, comments, follows, connection requests and blocks.
-- Professional and dating modes with separated discovery, privacy settings and chat context.
-- Events lifecycle: host permissions, registration, capacity, waitlists, cancellations, reminders, QR check-in and attendee visibility controls.
-- Messaging: real-time delivery, inbox folders, requests, reports, blocks and explicit context transitions.
-- Admin review queue, moderation, verification, reporting and appeals.
-- Search, recommendations, notifications, analytics, security, accessibility and automated tests.
+## Quality checks
 
-## Product guardrails
+Run:
 
-- Startup enthusiasts can join openly and interact with public content; direct messaging to restricted-role accounts is permission-controlled.
-- Founder, investor, incubator, E-Cell and organization roles require the configured invitation / application / approval process.
-- A user may hold multiple roles, but access is permission-checked per role and organization.
-- Event co-attendance never silently creates a connection. Attendee visibility and networking actions are opt-in.
-- Dating and professional discovery / conversations remain separate unless both participants explicitly choose a context transition.
+```sh
+node --check app.js
+node scripts/ui-check.mjs
+```
+
+The GitHub Actions workflow runs these checks on pushes and pull requests.
+
+## Important release boundary
+
+This is **not a production social network yet**. All preview data is stored in one browser and is not shared between users. The repository does not currently contain a connected TFN Main authentication or database environment.
+
+The preview does not provide production authentication, server-side role authorization, database persistence, live messaging, real matching, payments, email delivery, working QR validation, push notifications, media storage, AI inference or real admin execution. Do not use it for real member onboarding or sensitive information.
+
+The role switcher is for design review only. Production workspaces must be provisioned only after server-side role and organization approval. See:
+- [Role experience matrix](docs/ROLE_EXPERIENCE_MATRIX.md)
+- [Design system](docs/DESIGN_SYSTEM.md)
+- [Backend implementation plan](docs/BACKEND_IMPLEMENTATION_PLAN.md)
+- [Production readiness](docs/PRODUCTION_READINESS.md)
