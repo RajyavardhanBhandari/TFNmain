@@ -100,7 +100,10 @@ function months(){const b=Number(state.tools.burn)||0,c=Number(state.tools.cash)
 function postCard(p){return `<article class="post-card panel"><div class="post-head">${avatar(p.name)}<div class="post-author"><b>${esc(p.name)} ${chip("✓","verified")}</b><small>${esc(p.role)} · ${esc(p.time)}</small></div><button class="more-icon" data-action="post-menu" data-id="${p.id}">•••</button></div><p class="post-copy">${esc(p.text)}</p><div class="post-tags">${p.tags.map(t=>chip("#"+t,"tag-chip")).join("")}</div><div class="post-stats"><span>${p.likes} appreciations</span><span>${p.comments} comments</span></div><div class="post-actions"><button class="${p.liked?"selected":""}" data-action="like" data-id="${p.id}">♡ <span>${p.liked?"Appreciated":"Appreciate"}</span></button><button data-action="comment" data-id="${p.id}">▢ <span>Comment</span></button><button data-action="share" data-id="${p.id}">↗ <span>Share</span></button><button class="${p.saved?"selected":""}" data-action="save-post" data-id="${p.id}">♧ <span>${p.saved?"Saved":"Save"}</span></button></div><form class="inline-comment" data-form="comment" data-id="${p.id}" hidden><input name="comment" maxlength="400" placeholder="Add a thoughtful comment…" required><button class="btn btn-dark btn-small">Send</button></form></article>`;}
 function posts(limit=3){
  const mode=state.feedTab||"for-you";
- const feed=(state.posts||[]).filter(post=>mode!=="following"||(state.follows||[]).includes(post.authorId)).slice(0,limit);
+ let items=(state.posts||[]).slice();
+ if(mode==="following")items=items.filter(post=>(state.follows||[]).includes(post.authorId));
+ if(mode==="for-you")items.sort((left,right)=>Number((state.follows||[]).includes(right.authorId))-Number((state.follows||[]).includes(left.authorId)));
+ const feed=items.slice(0,limit);
  if(!feed.length){
   const message=mode==="following"?"Follow founders and builders to bring their posts into this feed.":"No posts here yet. Start a conversation with the community.";
   return '<div class="empty-state panel"><span class="empty-icon">✳</span><h3>Your feed is ready for good ideas.</h3><p>'+esc(message)+'</p></div>';
@@ -128,7 +131,7 @@ function renderHome(){
 function renderSocial(){
  const feedTab=state.feedTab||"for-you";
  return heading("THE SOCIAL LAYER","The ecosystem, in conversation.","Share progress, ask for help, exchange perspectives and celebrate the work.",btn("＋ Create a post","create-post"))+
- '<div class="feed-layout"><section class="feed-main"><div class="feed-banner"><span class="eyebrow">YOUR NETWORK, IN MOTION</span><h2>Good things happen<br>when people connect.</h2><p>Ideas, people and opportunities to help you take the next step.</p></div><div class="feed-tabs">'+
+ '<div class="feed-layout"><section class="feed-main"><div class="feed-intro"><span class="eyebrow">YOUR NETWORK, IN MOTION</span><p>Updates from the people building across TFN.</p></div><div class="feed-tabs">'+
  '<button class="'+(feedTab==="for-you"?"active":"")+'" data-action="feed-tab" data-tab="for-you">For you</button>'+
  '<button class="'+(feedTab==="following"?"active":"")+'" data-action="feed-tab" data-tab="following">Following</button>'+
  '<button class="'+(feedTab==="latest"?"active":"")+'" data-action="feed-tab" data-tab="latest">Latest</button></div>'+
