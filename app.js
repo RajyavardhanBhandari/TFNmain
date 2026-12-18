@@ -429,22 +429,38 @@ document.addEventListener("submit",function(e){
  }
  if(f.id==="event-form"){
   e.preventDefault();
-  const date=String(d.get("date")||"");
-  const dateObj=date?new Date(date+"T12:00:00") : new Date();
-  const ev={id:localId("event"),day:String(dateObj.getDate()).padStart(2,"0"),month:dateObj.toLocaleString("en",{month:"short"}).toUpperCase(),title:String(d.get("title")||"").trim(),type:String(d.get("format")||"Online"),location:String(d.get("location")||"To be announced"),host:state.profile.name,time:String(d.get("time")||"Time to be confirmed"),attendees:0,capacity:Number(d.get("capacity"))||100,tag:"Community event",price:"Free",description:String(d.get("description")||""),status:"Pending review",createdBy:state.profile.name};
-  if(ev.title){state.customEvents.unshift(ev);save();closeModal();setView("events");toast("Event draft saved locally. Production publishing needs organizer verification and review.");}
+  const date=String(d.get("date")||""),time=String(d.get("time")||"18:00");
+  const dateObj=date?new Date(date+"T"+time+":00+05:30"):null;
+  const title=String(d.get("title")||"").trim();
+  if(!title||!date||!dateObj||Number.isNaN(dateObj.getTime())){toast("Add a valid event name, date and start time.");return;}
+  const format=String(d.get("format")||"Online");
+  const location=String(d.get("location")||"To be announced").trim();
+  const capacity=Number(d.get("capacity"))||100;
+  const description=String(d.get("description")||"").trim();
+  if(state.liveMode){
+   void performLiveAction(()=>window.TFNBackend.createEvent({title,format,location,startsAt:dateObj.toISOString(),capacity,description}),"Event submitted for TFN review.",{close:true});
+   return;
+  }
+  const ev={id:localId("event"),day:String(dateObj.getDate()).padStart(2,"0"),month:dateObj.toLocaleString("en",{month:"short"}).toUpperCase(),title,type:format,location,host:state.profile.name,time:time,attendees:0,capacity,tag:"Community event",price:"Free",description,status:"Pending review",createdBy:state.profile.name};
+  state.customEvents.unshift(ev);save();closeModal();setView("events");toast("Event draft saved locally. Production publishing needs organizer verification and review.");
   return;
  }
  if(f.id==="opportunity-form"){
   e.preventDefault();
-  const item={id:localId("opp"),kind:String(d.get("kind")||"Hiring"),title:String(d.get("title")||"").trim(),org:state.profile.company||state.profile.name,location:String(d.get("location")||"India"),desc:String(d.get("description")||"").trim(),tags:[],posted:"Just added",status:"Pending review",createdBy:state.profile.name};
-  if(item.title&&item.desc){state.customOpportunities.unshift(item);save();closeModal();setView("opportunities");toast("Opportunity saved locally and marked for review.");}
+  const item={kind:String(d.get("kind")||"Hiring"),title:String(d.get("title")||"").trim(),org:state.profile.company||state.profile.name,location:String(d.get("location")||"India").trim(),description:String(d.get("description")||"").trim()};
+  if(!item.title||!item.description){toast("Add a title and description before submitting.");return;}
+  if(state.liveMode){void performLiveAction(()=>window.TFNBackend.createOpportunity(item),"Opportunity submitted for TFN review.",{close:true});return;}
+  const preview={id:localId("opp"),...item,desc:item.description,tags:[],posted:"Just added",status:"Pending review",createdBy:state.profile.name};
+  state.customOpportunities.unshift(preview);save();closeModal();setView("opportunities");toast("Opportunity saved locally and marked for review.");
   return;
  }
  if(f.id==="community-form"){
   e.preventDefault();
-  const item={id:localId("community"),name:String(d.get("name")||"").trim(),desc:String(d.get("description")||"").trim(),topic:String(d.get("topic")||"Community"),members:"1",art:ini(String(d.get("name")||"TFN")),tone:"peach",status:"Pending review",createdBy:state.profile.name};
-  if(item.name&&item.desc){state.customCommunities.unshift(item);save();closeModal();setView("communities");toast("Community proposal saved locally for review.");}
+  const item={name:String(d.get("name")||"").trim(),description:String(d.get("description")||"").trim(),topic:String(d.get("topic")||"Community").trim()};
+  if(!item.name||!item.description){toast("Add a name and purpose for your community.");return;}
+  if(state.liveMode){void performLiveAction(()=>window.TFNBackend.createCommunity(item),"Community proposal submitted for TFN review.",{close:true});return;}
+  const preview={id:localId("community"),name:item.name,desc:item.description,topic:item.topic,members:"1",art:ini(item.name),tone:"peach",status:"Pending review",createdBy:state.profile.name};
+  state.customCommunities.unshift(preview);save();closeModal();setView("communities");toast("Community proposal saved locally for review.");
   return;
  }
  if(f.id==="listing-form"){
@@ -455,8 +471,10 @@ document.addEventListener("submit",function(e){
  }
  if(f.id==="role-request-form"){
   e.preventDefault();
-  const role=String(d.get("role")||"");
-  if(role){state.roleRequests.unshift({id:localId("role"),role,name:state.profile.name,reason:String(d.get("reason")||"").trim(),status:"Pending",createdAt:new Date().toLocaleString()});addAudit("role_request_submitted",role);save();closeModal();toast("Role request submitted in the local preview.");}
+  const role=String(d.get("role")||""),reason=String(d.get("reason")||"").trim();
+  if(!role||!reason){toast("Choose a role and explain why you need it.");return;}
+  if(state.liveMode){void performLiveAction(()=>window.TFNBackend.submitRoleApplication(role,reason),"Role request submitted for administrator review.",{close:true});return;}
+  state.roleRequests.unshift({id:localId("role"),role,name:state.profile.name,reason,status:"Pending",createdAt:new Date().toLocaleString()});addAudit("role_request_submitted",role);save();closeModal();toast("Role request submitted in the local preview.");
   return;
  }
  if(f.id==="new-message-form"){
@@ -464,7 +482,15 @@ document.addEventListener("submit",function(e){
   const person=people.find(p=>p.id===String(d.get("person")||""));
   const context=String(d.get("context")||"professional");
   if(!person){toast("Choose an eligible TFN member.");return;}
-  if(!mayMessagePerson(person)){toast("Direct messages to restricted-role accounts are not available from this role.");return;}
+  if(!mayMessagePerson(person)){toast("An accepted connection is required before messaging this member.");return;}
+  if(state.liveMode){
+   void (async()=>{try{
+    const conversationId=await window.TFNBackend.startConversation(person.id,context);
+    await window.TFNBackend.refreshWorkspace();
+    state.activeChat=conversationId;state.inboxTab="all";render();setView("messages");closeModal();
+   }catch(error){toast(error?.message||"Could not start this conversation.");}})();
+   return;
+  }
   const existing=state.conversations.find(c=>c.name===person.name&&c.context===context);
   let chat=existing;
   if(!chat){chat={id:localId("chat"),name:person.name,context,preview:"Start a conversation",time:"Now",initials:person.initials,messages:[]};state.conversations.unshift(chat);}
