@@ -1,6 +1,6 @@
 # TFN Main — role-aware startup ecosystem
 
-TFN Main is the startup ecosystem platform. It is separate from TFN News & Insights and uses its own Supabase project.
+TFN Main is the startup ecosystem platform with dedicated stakeholder workspaces. It is separate from TFN News & Insights and uses its own Supabase project.
 
 ## Product workspaces
 
