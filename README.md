@@ -21,7 +21,7 @@ TFN is one shared ecosystem with dedicated stakeholder workspaces. Every role ge
 
 The current repository is a static front-end preview with browser-local demo state.
 
-1. Clone the repository and check out the feature branch.
+1. Clone the repository and enter the TFNmain folder.
 2. From the repository root, run `python3 -m http.server 4173`.
 3. Open `http://localhost:4173`.
 4. Use the workspace switcher to inspect each stakeholder experience. Sample actions save to the current browser's local storage.
@@ -53,7 +53,7 @@ The role switcher is for design review only. Production workspaces must be provi
 
 ## Backend foundation branch
 
-The branch `feat/tfn-main-backend-foundation` adds a separate TFN Main backend foundation:
+The backend foundation branch `feat/tfn-main-backend-foundation` adds:
 
 - A relational model for identity, approved roles, organizations, follows/connections, social posts, communities, events, opportunities, messages, Dating, notifications, reports and media.
 - Row-level security declarations and scoped policies on every public table.
