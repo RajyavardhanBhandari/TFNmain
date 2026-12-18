@@ -1,65 +1,56 @@
-# TFN Main — Role-aware ecosystem experience
+# TFN Main — role-aware startup ecosystem
 
-TFN Main is the startup ecosystem platform. It is a separate product from TFN News & Insights.
+TFN Main is the startup ecosystem platform with dedicated stakeholder workspaces. It is separate from TFN News & Insights and uses its own Supabase project.
 
-## Product model
+## Product workspaces
 
-TFN is one shared ecosystem with dedicated stakeholder workspaces. Every role gets its own navigation, dashboard priorities, tasks and tools. Shared platform foundations include identity, global search, notifications, common messaging infrastructure, public discovery, events and communities.
+- **Startup Enthusiast:** discovery, public conversations, communities and events.
+- **Founder:** company workspace, fundraising discovery, hiring, collaboration and networking.
+- **Investor / VC:** dealflow, founder discovery, portfolio and investor networking.
+- **Incubator / Accelerator:** applications, portfolio companies, cohorts, programs and mentors.
+- **E-Cell:** campus startup teams, competitions, events and industry partners.
+- **Organization:** organization identity, members, jobs, events and partnerships.
+- **Professional / Service Provider:** profile, services, enquiries, projects and opportunities.
+- **TFN Admin:** approvals, organization verification, moderation and platform oversight.
 
-### Stakeholder workspaces
+## Current implementation state
 
-- **Startup Enthusiast:** social discovery, following, public conversations, communities and events.
-- **Founder:** company workspace, founder toolkit, fundraising discovery, hiring, collaboration and networking.
-- **Investor / VC:** dealflow, founder discovery, investment interests, portfolio and investor networking.
-- **Incubator / Accelerator:** applications, portfolio companies, cohorts, programs, mentor network and events.
-- **E-Cell:** campus startup teams, competitions, campus events, communities and industry partners.
-- **Organization:** organization identity, people and members, jobs, events and partnerships.
-- **Professional / Service Provider:** professional profile, services, enquiries, projects and opportunities.
-- **TFN Admin:** role approvals, organization verification, moderation, platform oversight and analytics.
+The static front end and its preview interactions are implemented. A dedicated Supabase project has now been created in Mumbai and the initial backend schema has been applied.
 
-## Run the frontend preview
+**Connected now**
+- Supabase project: `TFN Main` (`hqnamyyuidohqazaaord`), Mumbai region.
+- 33 public relational tables and 9 role types.
+- Row Level Security enabled on all 33 public tables.
+- Passwordless email sign-in bootstrap and approved-role loading in the browser.
+- Public publishable key only in `tfn-config.js`; no service-role/secret key is in the client.
 
-The current repository is a static front-end preview with browser-local demo state.
+**Still preview-only**
+- Feeds, people search, connections UI, event listings/registration UI, communities, opportunities, inbox, Dating, media uploads, admin dashboards and analytics are not yet wired to live database APIs.
+- There is no production website deployment yet.
+- Supabase's default email sender only delivers to project-team addresses and is limited to 2 emails/hour. Configure custom SMTP (Resend's free tier is an option) before allowing public sign-ups.
+- First TFN Admin must be bootstrapped using the documented secure SQL procedure before restricted-role approvals can be managed.
 
-1. Clone the repository and enter the TFNmain folder.
-2. From the repository root, run `python3 -m http.server 4173`.
+Do not use the application for real onboarding until the remaining APIs, authentication email delivery, RLS acceptance tests, moderation flows and deployment have been verified.
+
+## Run locally
+
+1. Clone this repository.
+2. From the root, run `python3 -m http.server 4173`.
 3. Open `http://localhost:4173`.
-4. Use the workspace switcher to inspect each stakeholder experience. Sample actions save to the current browser's local storage.
 
-The preview includes role-specific dashboards, Social, Discover, Connect, Match, Launchpad, Communities, Events, Opportunities, Messages, Founder Toolkit, Profiles & Identity, Live, Ask TFN, Settings and a TFN Learning launch placeholder. Demo-only actions include profile follows, public comments, connection requests where permitted, RSVPs, custom event/opportunity/community/Launchpad drafts, role requests, application interest, conversation blocking/reporting and local moderation review.
+The GitHub Actions workflows run the UI and backend static checks on changes.
 
-## Quality checks
+## Architecture and release guides
 
-Run:
-
-```sh
-node --check app.js
-node scripts/ui-check.mjs
-```
-
-The GitHub Actions workflow runs these checks on pushes and pull requests.
-
-## Important release boundary
-
-This is **not a production social network yet**. All preview data is stored in one browser and is not shared between users. The repository does not currently contain a connected TFN Main authentication or database environment.
-
-The preview does not provide production authentication, server-side role authorization, database persistence, live messaging, real matching, payments, email delivery, working QR validation, push notifications, media storage, AI inference or real admin execution. Do not use it for real member onboarding or sensitive information.
-
-The role switcher is for design review only. Production workspaces must be provisioned only after server-side role and organization approval. See:
+- [Deployment and free-tier architecture](DEPLOYMENT.md)
+- [Backend schema and secure admin bootstrap](supabase/README.md)
 - [Role experience matrix](docs/ROLE_EXPERIENCE_MATRIX.md)
 - [Design system](docs/DESIGN_SYSTEM.md)
 - [Backend implementation plan](docs/BACKEND_IMPLEMENTATION_PLAN.md)
 - [Production readiness](docs/PRODUCTION_READINESS.md)
 
-## Backend foundation branch
+## Data boundary
 
-The backend foundation branch `feat/tfn-main-backend-foundation` adds:
+Never connect TFN Main to the existing TFN News Supabase project. Do not move, read or write TFN News production data from this application.
 
-- A relational model for identity, approved roles, organizations, follows/connections, social posts, communities, events, opportunities, messages, Dating, notifications, reports and media.
-- Row-level security declarations and scoped policies on every public table.
-- Server-checked RPCs for role review, connection acceptance, event registration, conversation creation, Dating interest and mutually approved conversation-context transfer.
-- Passwordless email sign-in and authenticated profile/approved-role loading in the browser.
-- A blank, safe `tfn-config.js` that accepts only a Supabase URL and publishable key.
-- A second CI workflow for schema-boundary and JavaScript checks.
-
-**This remains a backend foundation, not a live deployment.** The SQL is not applied, no TFN Main Supabase project is connected, and content modules still use local preview data. Review [the backend setup notes](supabase/README.md) before creating a dedicated project and migration. Never connect the TFN News project.
+The current browser key is a Supabase **publishable** key. It is expected to be visible in browser code; database access remains controlled by grants and RLS. Secret/service-role keys must remain server-side and must never be committed.

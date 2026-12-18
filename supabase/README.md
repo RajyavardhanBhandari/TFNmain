@@ -1,43 +1,46 @@
-# TFN Main backend foundation
+# TFN Main backend
 
-This folder contains the first-pass relational backend model for TFN Main. It is a separate product and database from TFN News.
+This directory contains the database baseline and secure setup instructions for the dedicated TFN Main project.
 
-## Non-negotiable environment boundary
+## Project boundary
 
-- Apply this SQL only to a new, dedicated TFN Main Supabase project.
-- Never apply it to the existing TFNnewsApp project.
-- The file is a version-controlled schema draft, not an applied migration. No dedicated TFN Main project is connected yet.
-- Do not use a browser/service-role secret in the client. Only the project URL and publishable key belong in tfn-config.js.
-- Before public launch, have a database engineer review the SQL and security model, run the migration on a fresh project, and run the acceptance/security tests.
+- Project name: `TFN Main`
+- Project ref: `hqnamyyuidohqazaaord`
+- Region: Mumbai (`ap-south-1`)
+- Supabase organization plan at provisioning: Free
+- Quoted recurring project cost at creation: $0/month
+- The existing `TFNnewsApp` project is separate and must never be used for TFN Main.
 
-## Create the first migration
+## Applied database baseline
 
-From the repository root, after configuring the Supabase CLI for the dedicated project:
+The `schema.sql` baseline has been applied to the dedicated project. It creates 33 public tables, 9 role types, scoped policies and RPCs. Supabase verification confirms:
+- 33 public tables exist.
+- RLS is enabled on all 33 public tables.
+- No direct table grants are given to the `anon` role.
+- Supabase Security Advisor returned no findings at the time of verification.
 
-\`\`\`sh
-supabase init
-supabase link --project-ref YOUR_TFN_MAIN_PROJECT_REF
-supabase migration new tfn_main_core
-\`\`\`
+This is a verified baseline, not a completed backend. Add migration files to the repository for any subsequent DDL and keep the project schema and Git history in sync. Do not re-run the baseline against an already-initialized database.
 
-Copy the reviewed contents of schema.sql into the newly created migration file. Do not invent or reuse a migration timestamp. Apply only after reviewing the SQL and confirming the linked ref is the new TFN Main project:
+## Browser keys
 
-\`\`\`sh
-supabase db push
-supabase test db
-\`\`\`
+The app uses `tfn-config.js` with:
+- Project URL
+- Publishable key (`sb_publishable_...`)
 
-Review Supabase Security Advisor and Performance Advisor after migration. Add automated pgTAP tests for the acceptance cases in docs/BACKEND_IMPLEMENTATION_PLAN.md before beta.
+A publishable key is intended for the browser and is safe to expose when RLS is correctly configured. Never expose a Supabase secret key or legacy service-role key. Rotate any privileged key immediately if it is accidentally placed in client code, a public repository, logs or chat.
 
-## Identity and first administrator
+## Authentication and first administrator
 
-- Configure Supabase Auth email OTP/magic links.
-- Add the deployed app origin and local test origin to the Auth redirect allow-list.
-- The auth trigger creates a profile and only the open Startup Enthusiast assignment.
-- Restricted roles are granted only after a TFN Admin reviews an application. The app does not accept roles from editable user metadata.
-- Bootstrap the first TFN Admin only through a trusted SQL Editor session, after verifying the identity and email. Replace the placeholder with the founder/admin's exact confirmed email:
+The browser supports passwordless email OTP/magic-link sign-in and loads the profile plus server-approved roles. The database bootstrap assigns only the open Startup Enthusiast role automatically. Restricted role access must be granted by the audited review function.
 
-\`\`\`sql
+Before public testing:
+
+1. In Supabase Dashboard → Authentication → URL Configuration, add the final Cloudflare Pages origin to **Site URL**.
+2. Add the exact production callback, for example `https://YOUR-PROJECT.pages.dev/**`, and the local callback `http://localhost:4173/**` to **Redirect URLs**.
+3. Configure custom SMTP. The default Supabase email service only sends to project-team addresses and is limited to 2 emails/hour. Resend offers a free tier, but its sending domain must be verified and configured as SMTP.
+4. Bootstrap the first TFN Admin only after verifying the exact account email, using SQL Editor with the procedure below. Never grant admin from the browser.
+
+```sql
 insert into public.role_assignments (user_id, role_key, status, granted_by)
 select id, 'tfn_admin', 'active', id
 from auth.users
@@ -45,31 +48,21 @@ where lower(email) = lower('REPLACE_WITH_CONFIRMED_ADMIN_EMAIL')
   and email_confirmed_at is not null
 on conflict (user_id, role_key, organization_id)
 do update set status = 'active', granted_by = excluded.granted_by, granted_at = now(), revoked_at = null;
-\`\`\`
+```
 
-Do not seed TFN Admin for all accounts or grant admin through browser UI. Record the bootstrap in your deployment/audit log. Subsequent role changes must use the audited review RPC.
+## Tables and trust boundaries
 
-## Implemented data/security foundations
+The baseline covers profiles, roles, applications, organizations, memberships, audit events, follows, connections, blocks, posts, comments, reactions, communities, memberships, events, registrations, waitlists, check-ins, opportunities, applications, conversations, participants, messages, context-transfer requests, Dating opt-in/interests/matches, notifications, reports, media assets and feature flags.
 
-- A single person identity with multiple approved role assignments.
-- Organizations with distinct memberships and owner bootstrap.
-- Restricted role applications, with E-Cell applications requiring an institution and supporting evidence.
-- Follow, connection request, accepted connection and block tables kept separate.
-- Social posts/comments/reactions with role and visibility checks.
-- Communities, events, opportunities and private applications.
-- Participant-only messages and explicit social/professional/Dating conversation contexts.
-- Dating opt-in and reciprocal interest before matches.
-- Mutual-consent conversation context transfer.
-- Notifications, reports, media ownership and audit events.
-- RLS enabled on every public table, least-privilege grants and admin-only review-state changes.
+Important product boundaries:
+- One member identity can have multiple separately approved roles.
+- Enthusiasts may follow restricted-role accounts, but one-sided connection requests across open/restricted roles are blocked.
+- Organization membership is distinct from personal role assignment.
+- Dating is opt-in; mutual interest is required to match.
+- Conversation context changes require the other participant's consent.
+- Event attendance does not automatically create a connection.
+- RLS is enabled on every public table. Data API grants are made to authenticated users only.
 
-## Browser configuration
+## Remaining integration work
 
-1. Create the dedicated project and configure Auth as described above.
-2. Set supabaseUrl and supabasePublishableKey in tfn-config.js.
-3. Never commit keys for a production account to a public repo. Use the intended public publishable key only; it must not confer privileged database access.
-4. Confirm the sign-in redirect returns to the correct deployed app origin.
-
-## Current integration boundary
-
-The browser currently supports passwordless sign-in and loading the authenticated profile plus server-approved workspace roles. The remaining feeds, people search, applications, events, messaging, dating, media, admin and analytics screens remain labelled preview content until each surface is connected to these APIs and tested with real authenticated users. This is not a production launch or a completed backend deployment.
+Feeds, discovery, connection flows, event registration, opportunities, messaging, Dating, media storage, admin review UIs, notification delivery and analytics still need to be connected to real data and verified with pgTAP/acceptance tests. Do not treat the product as production-ready until these checks are complete.
