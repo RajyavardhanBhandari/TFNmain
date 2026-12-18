@@ -14,6 +14,7 @@
 - Feed tabs for For You, Following and Latest; live workspace counts are sourced from data visible to the signed-in member rather than illustrative sample metrics.
 - Live member data is not written to browser localStorage; preview mode remains isolated after sign-out.
 - Mobile- and tablet-responsive layout with a refreshed type scale, spacing system, stronger card hierarchy, and accessible minimum action sizes.
+- TFN Stories rail with animated short-video previews, Pexels-linked starter stories, and a local clip preview composer. Shared member video publishing still requires a secured TFN media-storage bucket.
 - Official supplied TFN master wordmark and white-on-dark variant, matching terminal-dot underline, favicon, installable web-app manifest, social metadata and skip-to-content navigation.
 - Shared-home recommendations now apply the same follow/connect role restrictions as Discover.
 - Authenticated profile edits persist to the dedicated TFN Main profile row; unauthenticated preview edits remain browser-local.
