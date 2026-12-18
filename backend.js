@@ -245,6 +245,36 @@
     if(error)throw error;
     return data;
   }
+  async function createEvent(event){
+    if(!client||!currentUser)throw new Error("Sign in to create an event.");
+    const format=event.format==="In person"?"in_person":event.format==="Hybrid"?"hybrid":"online";
+    const {data,error}=await client.from("events").insert({
+      created_by:currentUser.id,title:String(event.title||"").trim(),description:String(event.description||""),
+      format,location:String(event.location||""),starts_at:event.startsAt,
+      capacity:Number(event.capacity)||null,visibility:"public",status:"pending_review",attendee_visibility:"hidden"
+    }).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+  async function createOpportunity(item){
+    if(!client||!currentUser)throw new Error("Sign in to post an opportunity.");
+    const kind=String(item.kind||"other").toLowerCase().replace(/[^a-z]+/g,"_");
+    const {data,error}=await client.from("opportunities").insert({
+      created_by:currentUser.id,kind,title:String(item.title||"").trim(),description:String(item.description||""),
+      location:String(item.location||""),visibility:"public",status:"pending_review"
+    }).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+  async function createCommunity(community){
+    if(!client||!currentUser)throw new Error("Sign in to propose a community.");
+    const {data,error}=await client.from("communities").insert({
+      created_by:currentUser.id,name:String(community.name||"").trim(),description:String(community.description||""),
+      topic:String(community.topic||"Community"),visibility:"public",status:"pending_review"
+    }).select("id").single();
+    if(error)throw error;
+    return data;
+  }
   async function submitRoleApplication(role,reason){
     if(!client||!currentUser)throw new Error("Sign in to request a workspace.");
     const roleKey=Object.keys(roleLabels).find(key=>roleLabels[key]===role);
@@ -272,7 +302,7 @@
       headline:profileResult.data?.headline||"",about:profileResult.data?.about||"",
       location:profileResult.data?.location||"",company:profileResult.data?.company||"",
       website:profileResult.data?.website||""
-    },accountRoles);
+    },accountRoles,true);
     try{await refreshWorkspace();}
     catch(syncError){window.TFN_APP?.clearLiveData?.();status("SIGNED IN · LIVE DATA UNAVAILABLE","warning");console.error("TFN live workspace sync:",syncError.message);}
 
@@ -325,8 +355,8 @@
         });
       } else {
         accountRoles=["Startup Enthusiast"];
-        window.TFN_APP?.clearLiveData?.();
-        window.TFN_APP?.applyAccount?.({name:"TFN member",headline:"",about:"",location:"",company:"",website:""},accountRoles);
+        window.TFN_APP?.resetPreview?.();
+        window.TFN_APP?.applyAccount?.({name:"TFN member",headline:"",about:"",location:"",company:"",website:""},accountRoles,false);
         status("SIGNED OUT · PREVIEW","preview");
       }
     });
@@ -377,7 +407,8 @@
     isConfigured:()=>configured,isAuthenticated:()=>Boolean(currentUser),isLive:()=>Boolean(client&&currentUser),getClient:()=>client,
     getAllowedRoles:allowedRoles,canUseRole,openAuthDialog:openAuth,saveProfile,refreshWorkspace,
     createPost,createComment,togglePostReaction,toggleFollow,createConnectionRequest,respondConnectionRequest,
-    toggleCommunityMembership,registerEvent,cancelEvent,applyOpportunity,startConversation,sendMessage,submitRoleApplication
+    toggleCommunityMembership,registerEvent,cancelEvent,applyOpportunity,startConversation,sendMessage,
+    createEvent,createOpportunity,createCommunity,submitRoleApplication
   });
   init().catch(error=>{status("BACKEND INIT FAILED · PREVIEW","warning");console.error("TFN backend initialization:",error.message);});
 })();
