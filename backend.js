@@ -142,7 +142,7 @@
     const payload={
       display_name:String(profile.name||"").trim(),headline:String(profile.headline||""),
       location:String(profile.location||""),about:String(profile.about||""),
-      website:String(profile.website||""),company:String(profile.company||""),updated_at:new Date().toISOString()
+      website:String(profile.website||""),updated_at:new Date().toISOString(),...(profile.company!==undefined?{company:String(profile.company||"")}: {})
     };
     const {data,error}=await client.from("profiles").update(payload).eq("user_id",currentUser.id).select("display_name,headline,about,location,company,website").single();
     if(error)throw error;
