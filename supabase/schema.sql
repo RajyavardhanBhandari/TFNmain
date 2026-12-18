@@ -391,7 +391,21 @@ returns boolean language sql stable security definer set search_path=''
 as $$ select exists(select 1 from public.dating_profiles dp where dp.user_id=p_user_id and dp.discoverable=true); $$;
 create or replace function private.set_updated_at()
 returns trigger language plpgsql set search_path=''
-as $$ begin new.updated_at=now(); return new; end; $$;
+as $ begin new.updated_at=now(); return new; end; $;
+
+create or replace function private.add_org_creator_as_owner()
+returns trigger language plpgsql security definer set search_path=''
+as $
+begin
+  if (select auth.uid()) is null or new.created_by <> (select auth.uid()) then
+    raise exception 'Organization creator must be the authenticated member';
+  end if;
+  insert into public.organization_memberships(organization_id,user_id,member_role,status)
+  values(new.id,new.created_by,'owner','active')
+  on conflict (organization_id,user_id) do nothing;
+  return new;
+end;
+$;
 
 create or replace function private.handle_new_auth_user()
 returns trigger language plpgsql security definer set search_path=''
@@ -571,6 +585,7 @@ revoke all on function private.handle_new_auth_user() from public,anon,authentic
 drop trigger if exists on_auth_user_created_tfn_main on auth.users;
 create trigger on_auth_user_created_tfn_main after insert on auth.users for each row execute function private.handle_new_auth_user();
 
+create trigger organizations_add_creator_owner after insert on public.organizations for each row execute function private.add_org_creator_as_owner();
 create trigger profiles_updated_at before update on public.profiles for each row execute function private.set_updated_at();
 create trigger organizations_updated_at before update on public.organizations for each row execute function private.set_updated_at();
 create trigger posts_updated_at before update on public.posts for each row execute function private.set_updated_at();
@@ -642,7 +657,7 @@ grant select on public.conversation_context_requests to authenticated;
 grant select,insert,update on public.dating_profiles to authenticated;
 grant select on public.dating_interests,public.matches to authenticated;
 grant select,update on public.notifications to authenticated;
-grant select,insert on public.reports to authenticated;
+grant select,insert,update on public.reports to authenticated;
 grant select,insert,delete on public.media_assets to authenticated;
 grant select on public.feature_flags to authenticated;
 
@@ -743,10 +758,13 @@ using (user_id=(select auth.uid()) or (select private.is_community_manager(commu
 create policy events_read on public.events for select to authenticated
 using (created_by=(select auth.uid()) or (select private.is_event_host(id)) or (status='published' and visibility in ('public','members')));
 create policy events_create on public.events for insert to authenticated
-with check (created_by=(select auth.uid()) and status in ('draft','pending_review') and (
-  (select private.has_role('founder')) or (select private.has_role('incubator_accelerator'))
-  or (select private.has_role('e_cell')) or (select private.has_role('organization')) or (select private.is_admin())
-));
+with check (created_by=(select auth.uid()) and status in ('draft','pending_review')
+  and (organization_id is null or (select private.is_org_admin(organization_id)))
+  and (
+    (select private.has_role('founder')) or (select private.has_role('incubator_accelerator'))
+    or (select private.has_role('e_cell')) or (select private.has_role('organization')) or (select private.is_admin())
+  )
+);
 create policy events_update on public.events for update to authenticated
 using ((select private.is_event_host(id))) with check ((select private.is_event_host(id)));
 create policy event_registrations_read on public.event_registrations for select to authenticated
@@ -761,11 +779,14 @@ using (created_by=(select auth.uid()) or (select private.is_opportunity_manager(
   visibility in ('public','members') or (visibility='role' and required_role_key is not null and (select private.has_role(required_role_key))
 )));
 create policy opportunities_create on public.opportunities for insert to authenticated
-with check (created_by=(select auth.uid()) and status in ('draft','pending_review') and (
-  (select private.has_role('founder')) or (select private.has_role('investor_vc'))
-  or (select private.has_role('incubator_accelerator')) or (select private.has_role('organization'))
-  or (select private.has_role('professional_service_provider')) or (select private.is_admin())
-));
+with check (created_by=(select auth.uid()) and status in ('draft','pending_review')
+  and (organization_id is null or (select private.is_org_admin(organization_id)))
+  and (
+    (select private.has_role('founder')) or (select private.has_role('investor_vc'))
+    or (select private.has_role('incubator_accelerator')) or (select private.has_role('organization'))
+    or (select private.has_role('professional_service_provider')) or (select private.is_admin())
+  )
+);
 create policy opportunities_update on public.opportunities for update to authenticated
 using ((select private.is_opportunity_manager(id))) with check ((select private.is_opportunity_manager(id)));
 create policy opportunity_applications_read on public.opportunity_applications for select to authenticated
@@ -805,6 +826,8 @@ create policy reports_read on public.reports for select to authenticated
 using (reporter_id=(select auth.uid()) or (select private.is_admin()));
 create policy reports_create on public.reports for insert to authenticated
 with check (reporter_id=(select auth.uid()) and status='open');
+create policy reports_admin_update on public.reports for update to authenticated
+using ((select private.is_admin())) with check ((select private.is_admin()));
 create policy media_assets_read on public.media_assets for select to authenticated
 using (owner_id=(select auth.uid()) or visibility='public');
 create policy media_assets_create on public.media_assets for insert to authenticated
@@ -815,8 +838,26 @@ create policy feature_flags_read on public.feature_flags for select to authentic
 using (enabled=true or (select private.is_admin()));
 
 -- Every public SECURITY DEFINER helper is deliberately avoided. Client RPCs are invoker wrappers.
-revoke all on all functions in schema private from public,anon;
-grant execute on all functions in schema private to authenticated;
+revoke all on all functions in schema private from public,anon,authenticated;
+grant execute on function private.has_role_for(uuid,text) to authenticated;
+grant execute on function private.has_role(text) to authenticated;
+grant execute on function private.is_admin() to authenticated;
+grant execute on function private.is_restricted_user(uuid) to authenticated;
+grant execute on function private.is_org_admin(uuid) to authenticated;
+grant execute on function private.is_blocked(uuid) to authenticated;
+grant execute on function private.is_connected(uuid) to authenticated;
+grant execute on function private.is_conversation_participant(uuid) to authenticated;
+grant execute on function private.is_community_manager(uuid) to authenticated;
+grant execute on function private.is_event_host(uuid) to authenticated;
+grant execute on function private.is_opportunity_manager(uuid) to authenticated;
+grant execute on function private.is_dating_enabled(uuid) to authenticated;
+grant execute on function private.review_role_application(uuid,text,text) to authenticated;
+grant execute on function private.respond_connection_request(uuid,text) to authenticated;
+grant execute on function private.register_event(uuid) to authenticated;
+grant execute on function private.create_conversation(uuid,text) to authenticated;
+grant execute on function private.express_dating_interest(uuid) to authenticated;
+grant execute on function private.request_context_transfer(uuid,text) to authenticated;
+grant execute on function private.respond_context_transfer(uuid,boolean) to authenticated;
 revoke all on function public.review_role_application(uuid,text,text) from public,anon;
 revoke all on function public.respond_connection_request(uuid,text) from public,anon;
 revoke all on function public.register_event(uuid) from public,anon;
