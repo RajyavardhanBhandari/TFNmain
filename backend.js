@@ -64,7 +64,7 @@
       profiles,posts,communities,eventsList,opportunitiesList,followRows,connectionRows,
       requestRows,communityMemberships,eventRegistrations,eventWaitlist,applications,participantRows
     ]=await Promise.all([
-      rows(client.from("profiles").select("user_id,handle,display_name,headline,about,location,company,website,visibility").order("display_name").limit(300)),
+      rows(client.rpc("discoverable_profiles")),
       rows(client.from("posts").select("id,author_id,body,visibility,status,created_at").eq("status","published").order("created_at",{ascending:false}).limit(60)),
       rows(client.from("communities").select("id,name,description,topic,visibility,status,created_at").eq("status","published").order("created_at",{ascending:false}).limit(100)),
       rows(client.from("events").select("id,title,description,format,location,starts_at,ends_at,capacity,status,visibility,created_by,attendee_visibility").eq("status","published").order("starts_at",{ascending:true}).limit(100)),
@@ -93,8 +93,8 @@
     function personName(id){return profileMap.get(id)?.display_name||"TFN member";}
     const peopleData=profiles.map(profile=>({
       id:profile.user_id,name:profile.display_name||"TFN member",
-      role:profile.headline||"TFN member",kind:"Member",place:profile.location||"",
-      bio:profile.about||"",tags:[],mutual:0,
+      role:profile.headline||"TFN member",kind:profile.is_restricted?"Restricted member":"Startup Enthusiast",isRestrictedRole:Boolean(profile.is_restricted),verified:false,
+      place:profile.location||"",bio:profile.about||"",tags:[],mutual:0,
       initials:(profile.display_name||"TFN").split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()
     }));
     const commentMap=new Map();
@@ -132,7 +132,7 @@
     });
     const opportunityData=opportunitiesList.map(item=>({
       id:item.id,kind:item.kind==="hiring"?"Hiring":item.kind==="funding"?"Funding":item.kind==="program"?"Program":item.kind==="collaboration"?"Collaboration":item.kind==="service"?"Service":"Other",
-      title:item.title,org:personName(item.created_by),location:item.location||"India",
+      title:item.title,org:profileMap.get(item.created_by)?.company||personName(item.created_by),location:item.location||"India",
       desc:item.description||"",tags:[],posted:relativeTime(item.created_at),status:item.status,createdBy:item.created_by
     }));
     const conversationData=conversations.map(conversation=>{
@@ -218,6 +218,12 @@
   async function registerEvent(eventId){
     if(!client||!currentUser)throw new Error("Sign in to register for events.");
     const {data,error}=await client.rpc("register_event",{p_event_id:eventId});
+    if(error)throw error;
+    return data;
+  }
+  async function cancelEvent(eventId){
+    if(!client||!currentUser)throw new Error("Sign in to change an event registration.");
+    const {data,error}=await client.rpc("cancel_event_registration",{p_event_id:eventId});
     if(error)throw error;
     return data;
   }
@@ -368,8 +374,10 @@
   }
 
   window.TFNBackend=Object.freeze({
-    isConfigured:()=>configured,isAuthenticated:()=>Boolean(currentUser),getClient:()=>client,
-    getAllowedRoles:allowedRoles,canUseRole,openAuthDialog:openAuth,saveProfile
+    isConfigured:()=>configured,isAuthenticated:()=>Boolean(currentUser),isLive:()=>Boolean(client&&currentUser),getClient:()=>client,
+    getAllowedRoles:allowedRoles,canUseRole,openAuthDialog:openAuth,saveProfile,refreshWorkspace,
+    createPost,createComment,togglePostReaction,toggleFollow,createConnectionRequest,respondConnectionRequest,
+    toggleCommunityMembership,registerEvent,cancelEvent,applyOpportunity,startConversation,sendMessage,submitRoleApplication
   });
   init().catch(error=>{status("BACKEND INIT FAILED · PREVIEW","warning");console.error("TFN backend initialization:",error.message);});
 })();
