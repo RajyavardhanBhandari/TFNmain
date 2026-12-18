@@ -28,12 +28,227 @@
     if(!configured){status("BACKEND NOT CONFIGURED · PREVIEW ONLY","warning");return;}
     const mount=root();
     if(currentUser){
-      mount.innerHTML='<div class="tfn-auth-backdrop" data-tfn-dismiss><section class="tfn-auth-card" role="dialog" aria-modal="true"><button class="tfn-auth-close" type="button" data-tfn-dismiss aria-label="Close">×</button><img class="auth-brand" src="./assets/tfn-logo.webp" alt="The Founder Nation"><span class="eyebrow">YOUR TFN ACCOUNT</span><h2>You’re signed in.</h2><p class="tfn-auth-copy">'+esc(currentUser.email||"Authenticated member")+'</p><p class="tfn-auth-copy">Identity and approved roles are connected. Social, events, messages and other content surfaces remain in preview until their APIs are enabled.</p><div class="tfn-auth-actions"><button type="button" class="btn btn-outline" data-tfn-dismiss>Close</button><button type="button" class="btn btn-primary" data-tfn-signout>Sign out</button></div></section></div>';
+      mount.innerHTML='<div class="tfn-auth-backdrop" data-tfn-dismiss><section class="tfn-auth-card" role="dialog" aria-modal="true"><button class="tfn-auth-close" type="button" data-tfn-dismiss aria-label="Close">×</button><img class="auth-brand" src="./assets/tfn-logo.webp" alt="The Founder Nation"><span class="eyebrow">YOUR TFN ACCOUNT</span><h2>You’re signed in.</h2><p class="tfn-auth-copy">'+esc(currentUser.email||"Authenticated member")+'</p><p class="tfn-auth-copy">Your profile, feed, follows, network, communities, events and opportunities sync with TFN Main. Other features remain clearly marked as preview until their APIs are connected.</p><div class="tfn-auth-actions"><button type="button" class="btn btn-outline" data-tfn-dismiss>Close</button><button type="button" class="btn btn-primary" data-tfn-signout>Sign out</button></div></section></div>';
       return;
     }
     mount.innerHTML='<div class="tfn-auth-backdrop" data-tfn-dismiss><section class="tfn-auth-card" role="dialog" aria-modal="true" aria-labelledby="tfn-auth-title"><button class="tfn-auth-close" type="button" data-tfn-dismiss aria-label="Close">×</button><img class="auth-brand" src="./assets/tfn-logo.webp" alt="The Founder Nation"><span class="eyebrow">THE FOUNDER NATION</span><h2 id="tfn-auth-title">Get into your TFN account.</h2><p class="tfn-auth-copy">Enter your email. We’ll send a secure sign-in link. New members receive the open Startup Enthusiast role by default.</p><form id="tfn-auth-form"><label class="field-label">Email address<input type="email" name="email" required autocomplete="email" placeholder="you@company.com"></label><p class="tfn-auth-feedback" id="tfn-auth-feedback" aria-live="polite"></p><button class="btn btn-primary full" type="submit" '+(busy?"disabled":"")+'>Send secure sign-in link →</button></form><p class="tfn-auth-footnote">Restricted workspaces remain locked until TFN approves a role application. Other modules are still preview-only.</p></section></div>';
     mount.querySelector("input")?.focus();
   }
+
+  function relativeTime(value){
+    if(!value)return "Recently";
+    const minutes=Math.max(0,Math.floor((Date.now()-new Date(value).getTime())/60000));
+    if(minutes<1)return "Just now";
+    if(minutes<60)return minutes+"m ago";
+    const hours=Math.floor(minutes/60);
+    if(hours<24)return hours+"h ago";
+    const days=Math.floor(hours/24);
+    return days<7?days+"d ago":new Date(value).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+  }
+  function dateParts(value){
+    const date=new Date(value);
+    return {
+      day:new Intl.DateTimeFormat("en-IN",{day:"2-digit",timeZone:"Asia/Kolkata"}).format(date),
+      month:new Intl.DateTimeFormat("en-IN",{month:"short",timeZone:"Asia/Kolkata"}).format(date).toUpperCase(),
+      time:new Intl.DateTimeFormat("en-IN",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"}).format(date)+" IST"
+    };
+  }
+  async function rows(query){
+    const result=await query;
+    if(result.error)throw result.error;
+    return result.data||[];
+  }
+  async function loadLiveWorkspace(user=currentUser){
+    if(!client||!user)throw new Error("Sign in to load TFN Main.");
+    const [
+      profiles,posts,communities,eventsList,opportunitiesList,followRows,connectionRows,
+      requestRows,communityMemberships,eventRegistrations,eventWaitlist,applications,participantRows
+    ]=await Promise.all([
+      rows(client.from("profiles").select("user_id,handle,display_name,headline,about,location,company,website,visibility").order("display_name").limit(300)),
+      rows(client.from("posts").select("id,author_id,body,visibility,status,created_at").eq("status","published").order("created_at",{ascending:false}).limit(60)),
+      rows(client.from("communities").select("id,name,description,topic,visibility,status,created_at").eq("status","published").order("created_at",{ascending:false}).limit(100)),
+      rows(client.from("events").select("id,title,description,format,location,starts_at,ends_at,capacity,status,visibility,created_by,attendee_visibility").eq("status","published").order("starts_at",{ascending:true}).limit(100)),
+      rows(client.from("opportunities").select("id,kind,title,description,location,visibility,required_role_key,status,closes_at,created_by,created_at").eq("status","published").order("created_at",{ascending:false}).limit(100)),
+      rows(client.from("follows").select("followed_id").eq("follower_id",user.id)),
+      rows(client.from("connections").select("user_a,user_b").or("user_a.eq."+user.id+",user_b.eq."+user.id)),
+      rows(client.from("connection_requests").select("id,sender_id,recipient_id,note,status,created_at").or("sender_id.eq."+user.id+",recipient_id.eq."+user.id)),
+      rows(client.from("community_memberships").select("community_id,status").eq("user_id",user.id)),
+      rows(client.from("event_registrations").select("event_id,status").eq("user_id",user.id)),
+      rows(client.from("event_waitlist_entries").select("event_id").eq("user_id",user.id)),
+      rows(client.from("opportunity_applications").select("id,opportunity_id,status,note,link,created_at").eq("applicant_id",user.id)),
+      rows(client.from("conversation_participants").select("conversation_id,user_id").eq("user_id",user.id))
+    ]);
+    const postIds=posts.map(post=>post.id);
+    const conversationIds=participantRows.map(row=>row.conversation_id);
+    const [comments,reactions,allParticipants,conversations]=await Promise.all([
+      postIds.length?rows(client.from("post_comments").select("id,post_id,author_id,body,created_at").in("post_id",postIds).order("created_at",{ascending:true})):[],
+      postIds.length?rows(client.from("post_reactions").select("post_id,user_id").in("post_id",postIds)):[],
+      conversationIds.length?rows(client.from("conversation_participants").select("conversation_id,user_id").in("conversation_id",conversationIds)):[],
+      conversationIds.length?rows(client.from("conversations").select("id,context,created_by,updated_at").in("id",conversationIds).order("updated_at",{ascending:false})):[],
+    ]);
+    const messages=conversationIds.length
+      ?await rows(client.from("messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id",conversationIds).order("created_at",{ascending:true}))
+      :[];
+    const profileMap=new Map(profiles.map(profile=>[profile.user_id,profile]));
+    function personName(id){return profileMap.get(id)?.display_name||"TFN member";}
+    const peopleData=profiles.map(profile=>({
+      id:profile.user_id,name:profile.display_name||"TFN member",
+      role:profile.headline||"TFN member",kind:"Member",place:profile.location||"",
+      bio:profile.about||"",tags:[],mutual:0,
+      initials:(profile.display_name||"TFN").split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()
+    }));
+    const commentMap=new Map();
+    for(const comment of comments){
+      const list=commentMap.get(comment.post_id)||[];
+      list.push({id:comment.id,name:personName(comment.author_id),text:comment.body,time:relativeTime(comment.created_at)});
+      commentMap.set(comment.post_id,list);
+    }
+    const reactionCount=new Map(),ownReactions=new Set();
+    for(const reaction of reactions){
+      reactionCount.set(reaction.post_id,(reactionCount.get(reaction.post_id)||0)+1);
+      if(reaction.user_id===user.id)ownReactions.add(reaction.post_id);
+    }
+    const postData=posts.map(post=>({
+      id:post.id,name:personName(post.author_id),role:profileMap.get(post.author_id)?.headline||"TFN member",
+      time:relativeTime(post.created_at),text:post.body,tags:[],likes:reactionCount.get(post.id)||0,
+      comments:(commentMap.get(post.id)||[]).length,liked:ownReactions.has(post.id),saved:false,
+      visibility:post.visibility
+    }));
+    const communityData=communities.map(community=>({
+      id:community.id,name:community.name,desc:community.description,topic:community.topic||"Community",
+      members:"TFN community",art:(community.name||"TFN").split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase(),
+      tone:"peach",status:community.status
+    }));
+    const eventData=eventsList.map(event=>{
+      const parts=dateParts(event.starts_at);
+      const format=event.format==="in_person"?"In person":event.format==="hybrid"?"Hybrid":"Online";
+      return {
+        id:event.id,day:parts.day,month:parts.month,title:event.title,type:format,
+        location:event.location||"To be announced",host:personName(event.created_by),
+        time:parts.time,attendees:null,capacity:event.capacity,tag:"TFN event",
+        price:"See event details",description:event.description||"",status:event.status,
+        createdBy:event.created_by,startsAt:event.starts_at,attendeeVisibility:event.attendee_visibility
+      };
+    });
+    const opportunityData=opportunitiesList.map(item=>({
+      id:item.id,kind:item.kind==="hiring"?"Hiring":item.kind==="funding"?"Funding":item.kind==="program"?"Program":item.kind==="collaboration"?"Collaboration":item.kind==="service"?"Service":"Other",
+      title:item.title,org:personName(item.created_by),location:item.location||"India",
+      desc:item.description||"",tags:[],posted:relativeTime(item.created_at),status:item.status,createdBy:item.created_by
+    }));
+    const conversationData=conversations.map(conversation=>{
+      const peers=allParticipants.filter(participant=>participant.conversation_id===conversation.id&&participant.user_id!==user.id);
+      const peerId=peers[0]?.user_id;
+      const thread=messages.filter(message=>message.conversation_id===conversation.id);
+      const last=thread[thread.length-1];
+      return {
+        id:conversation.id,name:personName(peerId),peerId,context:conversation.context,
+        preview:last?.body||"Start a conversation",time:last?relativeTime(last.created_at):relativeTime(conversation.updated_at),
+        initials:personName(peerId).split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase(),
+        messages:thread.map(message=>({id:message.id,from:message.sender_id===user.id?"me":"them",text:message.body}))
+      };
+    });
+    const connectedIds=connectionRows.map(row=>row.user_a===user.id?row.user_b:row.user_a);
+    return {
+      people:peopleData,posts:postData,postComments:Object.fromEntries(commentMap),communities:communityData,
+      events:eventData,opportunities:opportunityData,follows:followRows.map(row=>row.followed_id),connections:connectedIds,
+      incomingRequests:requestRows.filter(row=>row.recipient_id===user.id&&row.status==="pending"),
+      outgoingRequests:requestRows.filter(row=>row.sender_id===user.id&&row.status==="pending"),
+      joined:communityMemberships.filter(row=>row.status==="active").map(row=>row.community_id),
+      rsvps:eventRegistrations.filter(row=>row.status==="registered").map(row=>row.event_id),
+      eventWaitlists:eventWaitlist.map(row=>row.event_id),applied:applications.map(row=>row.opportunity_id),
+      conversations:conversationData,activeChat:conversationData[0]?.id||"",inboxTab:"all",saved:[],
+      customEvents:[],customOpportunities:[],customCommunities:[],customStartups:[],
+      applicationSubmissions:applications.map(row=>({id:row.id,opportunityId:row.opportunity_id,status:row.status,note:row.note,link:row.link}))
+    };
+  }
+  async function refreshWorkspace(){
+    if(!client||!currentUser)throw new Error("Sign in to sync your TFN workspace.");
+    const data=await loadLiveWorkspace(currentUser);
+    window.TFN_APP?.applyLiveData?.(data);
+    status("LIVE DATA · TFN MAIN","connected");
+    return data;
+  }
+  async function createPost(body){
+    if(!client||!currentUser)throw new Error("Sign in to publish to TFN.");
+    const {data,error}=await client.from("posts").insert({author_id:currentUser.id,body:String(body||"").trim(),visibility:"members",status:"published"}).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+  async function createComment(postId,body){
+    if(!client||!currentUser)throw new Error("Sign in to comment.");
+    const {data,error}=await client.from("post_comments").insert({post_id:postId,author_id:currentUser.id,body:String(body||"").trim()}).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+  async function togglePostReaction(postId,liked){
+    if(!client||!currentUser)throw new Error("Sign in to react.");
+    const query=liked
+      ?client.from("post_reactions").delete().eq("post_id",postId).eq("user_id",currentUser.id)
+      :client.from("post_reactions").insert({post_id:postId,user_id:currentUser.id,reaction:"appreciate"});
+    const {error}=await query;
+    if(error)throw error;
+  }
+  async function toggleFollow(targetUserId,following){
+    if(!client||!currentUser)throw new Error("Sign in to follow members.");
+    const query=following
+      ?client.from("follows").delete().eq("follower_id",currentUser.id).eq("followed_id",targetUserId)
+      :client.from("follows").insert({follower_id:currentUser.id,followed_id:targetUserId});
+    const {error}=await query;
+    if(error)throw error;
+  }
+  async function createConnectionRequest(targetUserId,note=""){
+    if(!client||!currentUser)throw new Error("Sign in to connect.");
+    const {data,error}=await client.from("connection_requests").insert({sender_id:currentUser.id,recipient_id:targetUserId,note:String(note||"").trim(),status:"pending"}).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+  async function respondConnectionRequest(requestId,decision){
+    if(!client||!currentUser)throw new Error("Sign in to respond to connection requests.");
+    const {error}=await client.rpc("respond_connection_request",{p_request_id:requestId,p_decision:decision});
+    if(error)throw error;
+  }
+  async function toggleCommunityMembership(communityId,joined){
+    if(!client||!currentUser)throw new Error("Sign in to join communities.");
+    const query=joined
+      ?client.from("community_memberships").delete().eq("community_id",communityId).eq("user_id",currentUser.id)
+      :client.from("community_memberships").insert({community_id:communityId,user_id:currentUser.id,member_role:"member",status:"active"});
+    const {error}=await query;
+    if(error)throw error;
+  }
+  async function registerEvent(eventId){
+    if(!client||!currentUser)throw new Error("Sign in to register for events.");
+    const {data,error}=await client.rpc("register_event",{p_event_id:eventId});
+    if(error)throw error;
+    return data;
+  }
+  async function applyOpportunity(opportunityId,note,link){
+    if(!client||!currentUser)throw new Error("Sign in to apply to opportunities.");
+    const {data,error}=await client.from("opportunity_applications").insert({opportunity_id:opportunityId,applicant_id:currentUser.id,note:String(note||"").trim(),link:String(link||"").trim(),status:"submitted"}).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+  async function startConversation(targetUserId,context){
+    if(!client||!currentUser)throw new Error("Sign in to message members.");
+    const {data,error}=await client.rpc("create_conversation",{p_target_user_id:targetUserId,p_context:context});
+    if(error)throw error;
+    return data;
+  }
+  async function sendMessage(conversationId,body){
+    if(!client||!currentUser)throw new Error("Sign in to send messages.");
+    const {data,error}=await client.from("messages").insert({conversation_id:conversationId,sender_id:currentUser.id,body:String(body||"").trim()}).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+  async function submitRoleApplication(role,reason){
+    if(!client||!currentUser)throw new Error("Sign in to request a workspace.");
+    const roleKey=Object.keys(roleLabels).find(key=>roleLabels[key]===role);
+    if(!roleKey||["startup_enthusiast","tfn_admin","moderator"].includes(roleKey))throw new Error("That workspace cannot be requested through this form.");
+    if(roleKey==="e_cell")throw new Error("E-Cell requests require a verified organization and supporting evidence. Use the organization onboarding flow.");
+    const {data,error}=await client.from("role_applications").insert({applicant_id:currentUser.id,role_key:roleKey,reason:String(reason||"").trim(),evidence:{},status:"pending"}).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+
   async function loadAccount(user){
     if(!client||!user)return;
     const results=await Promise.all([
@@ -52,7 +267,9 @@
       location:profileResult.data?.location||"",company:profileResult.data?.company||"",
       website:profileResult.data?.website||""
     },accountRoles);
-    status("SIGNED IN · CONTENT PREVIEW","connected");
+    try{await refreshWorkspace();}
+    catch(syncError){window.TFN_APP?.clearLiveData?.();status("SIGNED IN · LIVE DATA UNAVAILABLE","warning");console.error("TFN live workspace sync:",syncError.message);}
+
   }
   async function signIn(email){
     if(!client||busy)return;
@@ -92,7 +309,7 @@
     else {
       accountRoles=["Startup Enthusiast"];
       window.TFN_APP?.applyAccount?.({name:"TFN member",headline:"",about:"",location:"",company:"",website:""},accountRoles);
-      status("SIGN IN · CONTENT PREVIEW","preview");
+      status("SIGN IN · PREVIEW","preview");
     }
     client.auth.onAuthStateChange((event,session)=>{
       currentUser=session?.user||null;
@@ -102,8 +319,9 @@
         });
       } else {
         accountRoles=["Startup Enthusiast"];
+        window.TFN_APP?.clearLiveData?.();
         window.TFN_APP?.applyAccount?.({name:"TFN member",headline:"",about:"",location:"",company:"",website:""},accountRoles);
-        status("SIGNED OUT · CONTENT PREVIEW","preview");
+        status("SIGNED OUT · PREVIEW","preview");
       }
     });
   }
