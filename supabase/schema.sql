@@ -1053,3 +1053,168 @@ create trigger role_applications_validate_e_cell
 before insert or update of role_key,organization_id,evidence
 on public.role_applications
 for each row execute function private.validate_e_cell_role_application();
+
+-- Live notifications, member preferences, moderation and Launchpad.
+create table if not exists public.notification_preferences (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  connection_updates boolean not null default true,
+  event_updates boolean not null default true,
+  opportunity_updates boolean not null default true,
+  community_updates boolean not null default true,
+  email_digest boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+alter table public.notification_preferences enable row level security;
+grant select,insert,update on public.notification_preferences to authenticated;
+create policy notification_preferences_read_self on public.notification_preferences for select to authenticated using (user_id=(select auth.uid()));
+create policy notification_preferences_insert_self on public.notification_preferences for insert to authenticated with check (user_id=(select auth.uid()));
+create policy notification_preferences_update_self on public.notification_preferences for update to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
+
+create or replace function private.notify_connection_request()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+  if tg_op='INSERT' then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(new.recipient_id,'connection_request','New connection request','Someone wants to connect with you.','connect');
+  elsif old.status='pending' and new.status in ('accepted','declined') then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(new.sender_id,'connection_response',
+      case when new.status='accepted' then 'Connection request accepted' else 'Connection request declined' end,
+      case when new.status='accepted' then 'Your connection is now active.' else 'Your connection request was declined.' end,
+      'connect');
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.notify_connection_request() from public,anon,authenticated;
+drop trigger if exists connection_request_notifications on public.connection_requests;
+create trigger connection_request_notifications after insert or update of status on public.connection_requests
+for each row execute function private.notify_connection_request();
+
+create or replace function private.notify_post_comment()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_author uuid;
+begin
+  select author_id into v_author from public.posts where id=new.post_id;
+  if v_author is not null and v_author<>new.author_id then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(v_author,'post_comment','New comment on your post','Someone commented on a post you shared.','social');
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.notify_post_comment() from public,anon,authenticated;
+drop trigger if exists post_comment_notifications on public.post_comments;
+create trigger post_comment_notifications after insert on public.post_comments
+for each row execute function private.notify_post_comment();
+
+create or replace function private.notify_post_reaction()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_author uuid;
+begin
+  select author_id into v_author from public.posts where id=new.post_id;
+  if v_author is not null and v_author<>new.user_id then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(v_author,'post_reaction','Someone appreciated your post','Your post received a new appreciation.','social');
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.notify_post_reaction() from public,anon,authenticated;
+drop trigger if exists post_reaction_notifications on public.post_reactions;
+create trigger post_reaction_notifications after insert on public.post_reactions
+for each row execute function private.notify_post_reaction();
+
+create or replace function private.notify_new_message()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+  insert into public.notifications(user_id,kind,title,body,target_path)
+  select cp.user_id,'new_message','New message','You received a new message.','messages'
+  from public.conversation_participants cp
+  where cp.conversation_id=new.conversation_id and cp.user_id<>new.sender_id;
+  return new;
+end;
+$$;
+revoke all on function private.notify_new_message() from public,anon,authenticated;
+drop trigger if exists message_notifications on public.messages;
+create trigger message_notifications after insert on public.messages
+for each row execute function private.notify_new_message();
+
+create or replace function private.review_report(p_report_id uuid,p_status text)
+returns void language plpgsql security definer set search_path=''
+as $$
+declare v_actor uuid := (select auth.uid());
+begin
+  if v_actor is null or not private.is_admin() then
+    raise exception 'Only TFN Admin or an approved moderator can review reports';
+  end if;
+  if p_status not in ('reviewing','actioned','dismissed') then raise exception 'Invalid report status'; end if;
+  update public.reports set status=p_status,reviewed_by=v_actor,reviewed_at=now()
+  where id=p_report_id and status in ('open','reviewing');
+  if not found then raise exception 'Report not found or already closed'; end if;
+  insert into public.audit_events(actor_id,event_type,entity_type,entity_id,details)
+  values(v_actor,'report_reviewed','report',p_report_id,jsonb_build_object('status',p_status));
+end;
+$$;
+revoke all on function private.review_report(uuid,text) from public,anon;
+grant execute on function private.review_report(uuid,text) to authenticated;
+create or replace function public.review_report(p_report_id uuid,p_status text)
+returns void language sql security invoker set search_path=''
+as $$ select private.review_report(p_report_id,p_status); $$;
+revoke all on function public.review_report(uuid,text) from public,anon;
+grant execute on function public.review_report(uuid,text) to authenticated;
+
+create table if not exists public.startup_listings (
+  id uuid primary key default gen_random_uuid(),
+  created_by uuid not null references auth.users(id) on delete cascade,
+  listing_type text not null default 'startup' check (listing_type in ('startup','product')),
+  name text not null check (char_length(name) between 2 and 120),
+  description text not null check (char_length(description) between 10 and 3000),
+  category text not null default '',
+  stage text not null default '',
+  location text not null default '',
+  website text not null default '',
+  status text not null default 'pending_review' check (status in ('draft','pending_review','published','closed','removed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists startup_listings_feed_idx on public.startup_listings(status,created_at desc);
+alter table public.startup_listings enable row level security;
+grant select,insert,update on public.startup_listings to authenticated;
+create policy startup_listings_read on public.startup_listings for select to authenticated
+using (created_by=(select auth.uid()) or status='published' or (select private.is_admin()));
+create policy startup_listings_create on public.startup_listings for insert to authenticated
+with check (created_by=(select auth.uid()) and status in ('draft','pending_review'));
+create policy startup_listings_owner_update on public.startup_listings for update to authenticated
+using (created_by=(select auth.uid()) and status in ('draft','pending_review'))
+with check (created_by=(select auth.uid()) and status in ('draft','pending_review'));
+create policy startup_listings_admin_update on public.startup_listings for update to authenticated
+using ((select private.is_admin())) with check ((select private.is_admin()));
+drop trigger if exists startup_listings_updated_at on public.startup_listings;
+create trigger startup_listings_updated_at before update on public.startup_listings
+for each row execute function private.set_updated_at();
+
+create or replace function private.audit_startup_listing_status()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+  if old.status is distinct from new.status then
+    insert into public.audit_events(actor_id,event_type,entity_type,entity_id,details)
+    values((select auth.uid()),'startup_listing_reviewed','startup_listing',new.id,jsonb_build_object('from',old.status,'to',new.status));
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(new.created_by,'startup_listing_status',
+      case when new.status='published' then 'Your Launchpad listing is live' else 'Your Launchpad listing was reviewed' end,
+      case when new.status='published' then 'Your startup or product is now visible in TFN Launchpad.' else 'Your listing status is now '||new.status||'.' end,
+      'launchpad');
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.audit_startup_listing_status() from public,anon,authenticated;
+drop trigger if exists startup_listing_status_audit on public.startup_listings;
+create trigger startup_listing_status_audit after update of status on public.startup_listings
+for each row execute function private.audit_startup_listing_status();
