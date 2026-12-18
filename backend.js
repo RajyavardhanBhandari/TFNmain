@@ -61,12 +61,17 @@
     const button=document.querySelector("#tfn-auth-form button[type=submit]");
     if(feedback)feedback.textContent="Sending your secure sign-in link…";
     if(button)button.disabled=true;
-    const {error}=await client.auth.signInWithOtp({
-      email,options:{shouldCreateUser:true,emailRedirectTo:window.location.origin+window.location.pathname}
-    });
-    busy=false;
-    if(error){if(feedback)feedback.textContent=error.message;if(button)button.disabled=false;return;}
-    if(feedback)feedback.textContent="Check your inbox. The sign-in link will return you to TFN Main.";
+    try {
+      const {error}=await client.auth.signInWithOtp({
+        email,options:{shouldCreateUser:true,emailRedirectTo:window.location.origin+window.location.pathname}
+      });
+      if(error){if(feedback)feedback.textContent=error.message;if(button)button.disabled=false;return;}
+      if(feedback)feedback.textContent="Check your inbox. The sign-in link will return you to TFN Main.";
+    } catch(error) {
+      if(feedback)feedback.textContent="Could not reach the sign-in service. Check your connection and try again.";
+      if(button)button.disabled=false;
+      console.error("TFN sign-in request:",error);
+    } finally { busy=false; }
   }
   function allowedRoles(){
     return configured?(currentUser?accountRoles:["Startup Enthusiast"]):[
@@ -84,7 +89,11 @@
     const {data,error}=await client.auth.getSession();
     if(error){status("AUTH ERROR · PREVIEW","warning");console.error("TFN auth session:",error.message);}
     else if(data.session?.user){currentUser=data.session.user;await loadAccount(currentUser);}
-    else status("SIGN IN · CONTENT PREVIEW","preview");
+    else {
+      accountRoles=["Startup Enthusiast"];
+      window.TFN_APP?.applyAccount?.({name:"TFN member",headline:"",about:"",location:"",company:"",website:""},accountRoles);
+      status("SIGN IN · CONTENT PREVIEW","preview");
+    }
     client.auth.onAuthStateChange((event,session)=>{
       currentUser=session?.user||null;
       if(currentUser){
@@ -108,7 +117,8 @@
       mount.innerHTML='<div class="tfn-auth-backdrop" data-tfn-dismiss><section class="tfn-auth-card" role="dialog" aria-modal="true"><button class="tfn-auth-close" type="button" data-tfn-dismiss aria-label="Close">×</button><span class="eyebrow">YOUR APPROVED WORKSPACES</span><h2>Switch workspace</h2><p class="tfn-auth-copy">Only TFN-approved role assignments are shown. Selecting a workspace never grants access.</p><div class="tfn-role-list">'+options.map(role=>'<button type="button" class="tfn-role-option" data-tfn-role="'+esc(role)+'">'+esc(role)+'<span>Open →</span></button>').join("")+'</div></section></div>';
       return;
     }
-    if(event.target.closest("[data-tfn-dismiss]")){root().innerHTML="";return;}
+    const dismiss=event.target.closest("[data-tfn-dismiss]");
+    if(dismiss && (dismiss.matches("button") || event.target===dismiss)){root().innerHTML="";return;}
     const signOut=event.target.closest("[data-tfn-signout]");
     if(signOut&&client){event.preventDefault();client.auth.signOut().then(({error})=>{if(error)console.error("TFN sign out:",error.message);root().innerHTML="";});return;}
     const roleButton=event.target.closest("[data-tfn-role]");
