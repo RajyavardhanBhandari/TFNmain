@@ -1216,3 +1216,194 @@ revoke all on function private.audit_startup_listing_status() from public,anon,a
 drop trigger if exists startup_listing_status_audit on public.startup_listings;
 create trigger startup_listing_status_audit after update of status on public.startup_listings
 for each row execute function private.audit_startup_listing_status();
+
+-- Notification delivery respects the member's category preferences.
+create or replace function private.notification_preference_enabled(p_user_id uuid,p_channel text)
+returns boolean language sql stable security definer set search_path=''
+as $$
+  select case p_channel
+    when 'connections' then coalesce((select connection_updates from public.notification_preferences where user_id=p_user_id),true)
+    when 'events' then coalesce((select event_updates from public.notification_preferences where user_id=p_user_id),true)
+    when 'opportunities' then coalesce((select opportunity_updates from public.notification_preferences where user_id=p_user_id),true)
+    when 'community' then coalesce((select community_updates from public.notification_preferences where user_id=p_user_id),true)
+    else true
+  end;
+$$;
+revoke all on function private.notification_preference_enabled(uuid,text) from public,anon,authenticated;
+
+create or replace function private.notify_connection_request()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+  if tg_op='INSERT' and private.notification_preference_enabled(new.recipient_id,'connections') then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(new.recipient_id,'connection_request','New connection request','Someone wants to connect with you.','connect');
+  elsif tg_op='UPDATE' and old.status='pending' and new.status in ('accepted','declined')
+    and private.notification_preference_enabled(new.sender_id,'connections') then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(new.sender_id,'connection_response',
+      case when new.status='accepted' then 'Connection request accepted' else 'Connection request declined' end,
+      case when new.status='accepted' then 'Your connection is now active.' else 'Your connection request was declined.' end,
+      'connect');
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function private.notify_post_comment()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_author uuid;
+begin
+  select author_id into v_author from public.posts where id=new.post_id;
+  if v_author is not null and v_author<>new.author_id
+    and private.notification_preference_enabled(v_author,'community') then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(v_author,'post_comment','New comment on your post','Someone commented on a post you shared.','social');
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function private.notify_post_reaction()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_author uuid;
+begin
+  select author_id into v_author from public.posts where id=new.post_id;
+  if v_author is not null and v_author<>new.user_id
+    and private.notification_preference_enabled(v_author,'community') then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(v_author,'post_reaction','Someone appreciated your post','Your post received a new appreciation.','social');
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function private.notify_new_message()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+  insert into public.notifications(user_id,kind,title,body,target_path)
+  select cp.user_id,'new_message','New message','You received a new message.','messages'
+  from public.conversation_participants cp
+  where cp.conversation_id=new.conversation_id and cp.user_id<>new.sender_id
+    and private.notification_preference_enabled(cp.user_id,'connections');
+  return new;
+end;
+$$;
+
+create or replace function private.notify_event_registration()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_host uuid; v_title text;
+begin
+  select created_by,title into v_host,v_title from public.events where id=new.event_id;
+  if tg_op='INSERT' and new.status='registered' then
+    if private.notification_preference_enabled(new.user_id,'events') then
+      insert into public.notifications(user_id,kind,title,body,target_path)
+      values(new.user_id,'event_registration','You are registered',coalesce(v_title,'Your event registration')||' is confirmed.','events');
+    end if;
+    if v_host is not null and v_host<>new.user_id and private.notification_preference_enabled(v_host,'events') then
+      insert into public.notifications(user_id,kind,title,body,target_path)
+      values(v_host,'event_attendee','New event registration','A member registered for '||coalesce(v_title,'your event')||'.','events');
+    end if;
+  elsif tg_op='UPDATE' and old.status is distinct from new.status
+    and private.notification_preference_enabled(new.user_id,'events') then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(new.user_id,'event_registration_update','Event registration updated',
+      coalesce(v_title,'Your event registration')||' is now '||new.status||'.','events');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists event_registration_notifications on public.event_registrations;
+create trigger event_registration_notifications after insert or update of status on public.event_registrations
+for each row execute function private.notify_event_registration();
+
+create or replace function private.notify_event_waitlist()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_title text;
+begin
+  select title into v_title from public.events where id=new.event_id;
+  if private.notification_preference_enabled(new.user_id,'events') then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(new.user_id,'event_waitlist','Added to the event waitlist',
+      coalesce(v_title,'The event')||' is full. You are on the waitlist.','events');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists event_waitlist_notifications on public.event_waitlist_entries;
+create trigger event_waitlist_notifications after insert on public.event_waitlist_entries
+for each row execute function private.notify_event_waitlist();
+
+create or replace function private.notify_opportunity_application()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_owner uuid; v_title text;
+begin
+  select created_by,title into v_owner,v_title from public.opportunities where id=new.opportunity_id;
+  if tg_op='INSERT' then
+    if v_owner is not null and v_owner<>new.applicant_id
+      and private.notification_preference_enabled(v_owner,'opportunities') then
+      insert into public.notifications(user_id,kind,title,body,target_path)
+      values(v_owner,'opportunity_application','New opportunity application',
+        'A member applied to '||coalesce(v_title,'your opportunity')||'.','opportunities');
+    end if;
+    if private.notification_preference_enabled(new.applicant_id,'opportunities') then
+      insert into public.notifications(user_id,kind,title,body,target_path)
+      values(new.applicant_id,'application_submitted','Application submitted',
+        'Your application to '||coalesce(v_title,'the opportunity')||' has been received.','opportunities');
+    end if;
+  elsif tg_op='UPDATE' and old.status is distinct from new.status
+    and private.notification_preference_enabled(new.applicant_id,'opportunities') then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(new.applicant_id,'application_status','Application status updated',
+      coalesce(v_title,'Your opportunity application')||' is now '||new.status||'.','opportunities');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists opportunity_application_notifications on public.opportunity_applications;
+create trigger opportunity_application_notifications after insert or update of status on public.opportunity_applications
+for each row execute function private.notify_opportunity_application();
+
+create or replace function private.notify_community_join()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_owner uuid; v_name text;
+begin
+  select created_by,name into v_owner,v_name from public.communities where id=new.community_id;
+  if new.status='active' and v_owner is not null and v_owner<>new.user_id
+    and private.notification_preference_enabled(v_owner,'community') then
+    insert into public.notifications(user_id,kind,title,body,target_path)
+    values(v_owner,'community_join','New community member',
+      'A member joined '||coalesce(v_name,'your community')||'.','communities');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists community_membership_notifications on public.community_memberships;
+create trigger community_membership_notifications after insert on public.community_memberships
+for each row execute function private.notify_community_join();
+
+create or replace function private.audit_startup_listing_status()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+  if old.status is distinct from new.status then
+    insert into public.audit_events(actor_id,event_type,entity_type,entity_id,details)
+    values((select auth.uid()),'startup_listing_reviewed','startup_listing',new.id,jsonb_build_object('from',old.status,'to',new.status));
+    if private.notification_preference_enabled(new.created_by,'community') then
+      insert into public.notifications(user_id,kind,title,body,target_path)
+      values(new.created_by,'startup_listing_status',
+        case when new.status='published' then 'Your Launchpad listing is live' else 'Your Launchpad listing was reviewed' end,
+        case when new.status='published' then 'Your startup or product is now visible in TFN Launchpad.' else 'Your listing status is now '||new.status||'.' end,
+        'launchpad');
+    end if;
+  end if;
+  return new;
+end;
+$$;
