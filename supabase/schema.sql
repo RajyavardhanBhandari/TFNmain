@@ -74,7 +74,8 @@ create table public.role_applications (
   review_note text,
   reviewed_by uuid references auth.users(id),
   reviewed_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (role_key <> 'e_cell' or (organization_id is not null and evidence <> '{}'::jsonb))
 );
 create table public.role_assignments (
   id uuid primary key default gen_random_uuid(),
@@ -657,7 +658,7 @@ grant select on public.role_types to authenticated;
 grant select,update on public.profiles to authenticated;
 grant select,insert on public.organizations to authenticated;
 grant update(name,slug,organization_type,website,description,visibility,verification_evidence) on public.organizations to authenticated;
-grant select on public.organization_memberships to authenticated;
+grant select,insert,update,delete on public.organization_memberships to authenticated;
 grant select,insert on public.role_applications to authenticated;
 grant select on public.role_assignments to authenticated;
 grant select on public.audit_events to authenticated;
@@ -686,7 +687,9 @@ grant select on public.feature_flags to authenticated;
 
 create policy role_types_read on public.role_types for select to authenticated using (true);
 create policy profiles_read on public.profiles for select to authenticated
-using (user_id=(select auth.uid()) or visibility in ('public','members') or (visibility='connections' and (select private.is_connected(user_id))));
+using (user_id=(select auth.uid()) or (not (select private.is_blocked(user_id)) and (
+  visibility in ('public','members') or (visibility='connections' and (select private.is_connected(user_id)))
+)));
 create policy profiles_update_self on public.profiles for update to authenticated
 using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
 
@@ -699,6 +702,14 @@ using ((select private.is_org_admin(id)) or (select private.is_admin()))
 with check ((select private.is_org_admin(id)) or (select private.is_admin()));
 create policy organization_memberships_read on public.organization_memberships for select to authenticated
 using (user_id=(select auth.uid()) or (select private.is_org_admin(organization_id)) or (select private.is_admin()));
+create policy organization_memberships_invite on public.organization_memberships for insert to authenticated
+with check ((select private.is_org_admin(organization_id)) and member_role='member' and status='invited');
+create policy organization_memberships_accept on public.organization_memberships for update to authenticated
+using (user_id=(select auth.uid()) and member_role='member' and status='invited')
+with check (user_id=(select auth.uid()) and member_role='member' and status='active');
+create policy organization_memberships_remove on public.organization_memberships for delete to authenticated
+using (((select private.is_org_admin(organization_id)) and member_role <> 'owner')
+  or (user_id=(select auth.uid()) and member_role='member'));
 
 create policy role_applications_read on public.role_applications for select to authenticated
 using (applicant_id=(select auth.uid()) or (select private.is_admin()));
@@ -862,7 +873,6 @@ using (enabled=true or (select private.is_admin()));
 
 -- Every public SECURITY DEFINER helper is deliberately avoided. Client RPCs are invoker wrappers.
 revoke all on all functions in schema private from public,anon,authenticated;
-grant execute on function private.has_role_for(uuid,text) to authenticated;
 grant execute on function private.has_role(text) to authenticated;
 grant execute on function private.is_admin() to authenticated;
 grant execute on function private.is_restricted_user(uuid) to authenticated;
