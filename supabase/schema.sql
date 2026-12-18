@@ -906,3 +906,116 @@ grant execute on function public.create_conversation(uuid,text) to authenticated
 grant execute on function public.express_dating_interest(uuid) to authenticated;
 grant execute on function public.request_context_transfer(uuid,text) to authenticated;
 grant execute on function public.respond_context_transfer(uuid,boolean) to authenticated;
+
+
+-- Additional live-workspace migrations applied to the dedicated TFN Main project.
+-- A safe discovery RPC returns only visible profiles plus a non-identifying role
+-- boundary flag, allowing the browser to hide actions that the RLS policies reject.
+
+create or replace function private.discoverable_profiles()
+returns table (
+  user_id uuid,
+  handle text,
+  display_name text,
+  headline text,
+  about text,
+  location text,
+  company text,
+  website text,
+  visibility text,
+  is_restricted boolean
+)
+language sql
+stable
+security definer
+set search_path=''
+as $$
+  select
+    p.user_id,
+    p.handle,
+    p.display_name,
+    p.headline,
+    p.about,
+    p.location,
+    p.company,
+    p.website,
+    p.visibility,
+    exists (
+      select 1
+      from public.role_assignments ra
+      where ra.user_id=p.user_id
+        and ra.status='active'
+        and ra.role_key<>'startup_enthusiast'
+    ) as is_restricted
+  from public.profiles p
+  where auth.uid() is not null
+    and (
+      p.user_id=auth.uid()
+      or (
+        not private.is_blocked(p.user_id)
+        and (
+          p.visibility in ('public','members')
+          or (p.visibility='connections' and private.is_connected(p.user_id))
+        )
+      )
+    );
+$$;
+
+revoke all on function private.discoverable_profiles() from public,anon,authenticated;
+grant execute on function private.discoverable_profiles() to authenticated;
+
+create or replace function public.discoverable_profiles()
+returns table (
+  user_id uuid,
+  handle text,
+  display_name text,
+  headline text,
+  about text,
+  location text,
+  company text,
+  website text,
+  visibility text,
+  is_restricted boolean
+)
+language sql
+stable
+set search_path=''
+as $$
+  select * from private.discoverable_profiles();
+$$;
+
+revoke all on function public.discoverable_profiles() from public,anon;
+grant execute on function public.discoverable_profiles() to authenticated;
+
+-- Cancellation is a single, scoped RPC for registrations and waitlist entries.
+create or replace function private.cancel_event_registration(p_event_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path=''
+as $$
+begin
+  if (select auth.uid()) is null then raise exception 'Sign-in required'; end if;
+  delete from public.event_registrations
+  where event_id=p_event_id and user_id=(select auth.uid()) and status='registered';
+  if found then return 'cancelled'; end if;
+  delete from public.event_waitlist_entries
+  where event_id=p_event_id and user_id=(select auth.uid());
+  if found then return 'removed_from_waitlist'; end if;
+  return 'not_registered';
+end;
+$$;
+
+create or replace function public.cancel_event_registration(p_event_id uuid)
+returns text
+language sql
+security invoker
+set search_path=''
+as $$
+  select private.cancel_event_registration(p_event_id);
+$$;
+
+revoke all on function private.cancel_event_registration(uuid) from public,anon,authenticated;
+grant execute on function private.cancel_event_registration(uuid) to authenticated;
+revoke all on function public.cancel_event_registration(uuid) from public,anon;
+grant execute on function public.cancel_event_registration(uuid) to authenticated;
