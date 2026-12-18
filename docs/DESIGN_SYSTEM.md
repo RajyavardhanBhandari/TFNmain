@@ -6,11 +6,9 @@ TFN should feel like a premium, calm, human and builder-first ecosystem: editori
 
 ### Logo rules
 
-- Use the TFN serif wordmark with the orange-to-golden underline.
-- The underline terminates in a small circular dot whose diameter matches the line thickness.
-- Keep the letter-spaced **THE FOUNDER NATION** tagline below the line.
-- Use the white wordmark/tagline version on dark brand surfaces.
-- Use the SVG assets in the assets directory. Do not recreate the mark with emoji, text-only approximations or arbitrary symbols.
+- Use the supplied master wordmark assets in `assets/tfn-logo.webp` (dark mark for light surfaces) and `assets/tfn-logo-white.webp` (white mark for dark surfaces).
+- Preserve the supplied serif TFN lettering, orange-to-golden underline, terminal circular dot and letter-spaced **THE FOUNDER NATION** tagline as one indivisible lockup.
+- Never recreate, retype, crop or substitute the mark with emoji, generic typography or a text approximation.
 
 ## Visual foundations
 
