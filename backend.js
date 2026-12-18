@@ -62,7 +62,8 @@
     if(!client||!user)throw new Error("Sign in to load TFN Main.");
     const [
       profiles,posts,communities,eventsList,opportunitiesList,followRows,connectionRows,
-      requestRows,communityMemberships,eventRegistrations,eventWaitlist,applications,participantRows
+      requestRows,communityMemberships,eventRegistrations,eventWaitlist,applications,participantRows,
+      roleApplicationRows,notificationRows,blockedRows,reportRows,notificationPreferenceRows,startupListingRows
     ]=await Promise.all([
       rows(client.rpc("discoverable_profiles")),
       rows(client.from("posts").select("id,author_id,body,visibility,status,created_at").eq("status","published").order("created_at",{ascending:false}).limit(60)),
@@ -79,7 +80,14 @@
       rows(client.from("conversation_participants").select("conversation_id,user_id").eq("user_id",user.id)),
       accountRoles.includes("TFN Admin")
         ?rows(client.from("role_applications").select("id,applicant_id,role_key,reason,status,created_at").order("created_at",{ascending:false}).limit(100))
-        :Promise.resolve([])
+        :Promise.resolve([]),
+      rows(client.from("notifications").select("id,kind,title,body,target_path,read_at,created_at").order("created_at",{ascending:false}).limit(50)),
+      rows(client.from("blocks").select("blocked_id").eq("blocker_id",user.id)),
+      accountRoles.includes("TFN Admin")
+        ?rows(client.from("reports").select("id,target_type,target_id,reason,details,status,created_at").in("status",["open","reviewing"]).order("created_at",{ascending:false}).limit(100))
+        :Promise.resolve([]),
+      rows(client.from("notification_preferences").select("connection_updates,event_updates,opportunity_updates,community_updates,email_digest").eq("user_id",user.id)),
+      rows(client.from("startup_listings").select("id,created_by,listing_type,name,description,category,stage,location,website,status,created_at").in("status",["published","pending_review"]).order("created_at",{ascending:false}).limit(100))
     ]);
     const postIds=posts.map(post=>post.id);
     const conversationIds=participantRows.map(row=>row.conversation_id);
@@ -98,6 +106,19 @@
       verifiedOrganizations=await rows(client.from("organizations").select("id,name,organization_type").eq("verification_status","verified").eq("visibility","public").order("name").limit(200));
     }catch(organizationError){
       console.warn("Verified organization list unavailable:",organizationError.message);
+    }
+    const {data:datingProfile,error:datingProfileError}=await client
+      .from("dating_profiles")
+      .select("display_name,bio,location,interests,discoverable")
+      .eq("user_id",user.id)
+      .maybeSingle();
+    if(datingProfileError)throw datingProfileError;
+    let datingCandidates=[],datingMatchRows=[];
+    if(datingProfile?.discoverable){
+      [datingCandidates,datingMatchRows]=await Promise.all([
+        rows(client.from("dating_profiles").select("user_id,display_name,bio,location,interests").eq("discoverable",true).neq("user_id",user.id).limit(100)),
+        rows(client.from("matches").select("id,user_a,user_b,created_at").or("user_a.eq."+user.id+",user_b.eq."+user.id))
+      ]);
     }
     function personName(id){return profileMap.get(id)?.display_name||"TFN member";}
     const peopleData=profiles.filter(profile=>profile.user_id!==user.id).map(profile=>({
@@ -173,6 +194,25 @@
         role:roleLabels[row.role_key]||row.role_key,reason:row.reason,
         status:row.status.charAt(0).toUpperCase()+row.status.slice(1),
         createdAt:relativeTime(row.created_at)
+      })),
+      notifications:notificationRows,
+      notificationPreferences:notificationPreferenceRows[0]||{connection_updates:true,event_updates:true,opportunity_updates:true,community_updates:true,email_digest:false},
+      blockedMemberIds:blockedRows.map(row=>row.blocked_id),
+      datingProfile:datingProfile||null,
+      datingCandidates:datingCandidates.map(profile=>({
+        id:profile.user_id,name:profile.display_name||"TFN member",role:"TFN member",
+        location:profile.location||"",bio:profile.bio||"",tags:Array.isArray(profile.interests)?profile.interests:[],
+        initials:(profile.display_name||"TFN").split(/\\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()
+      })),
+      datingMatches:datingMatchRows.map(row=>row.user_a===user.id?row.user_b:row.user_a),
+      moderationReports:reportRows.map(row=>({
+        id:row.id,targetType:row.target_type,targetId:row.target_id,reason:row.reason,details:row.details,
+        status:row.status,createdAt:relativeTime(row.created_at)
+      })),
+      startupListings:startupListingRows.map(row=>({
+        id:row.id,createdBy:row.created_by,listingType:row.listing_type,name:row.name,description:row.description,
+        category:row.category,stage:row.stage,location:row.location,website:row.website,status:row.status,
+        createdAt:relativeTime(row.created_at),founder:personName(row.created_by),mark:(row.name||"TFN")[0].toUpperCase(),tone:"apricot",tags:[]
       }))
     };
   }
@@ -260,6 +300,35 @@
     if(error)throw error;
     return data;
   }
+
+  async function createStartupListing(item){
+    if(!client||!currentUser)throw new Error("Sign in before submitting to Launchpad.");
+    const payload={
+      created_by:currentUser.id,
+      listing_type:item.kind==="Product"?"product":"startup",
+      name:String(item.name||"").trim(),
+      description:String(item.description||"").trim(),
+      category:String(item.category||"").trim().slice(0,120),
+      stage:String(item.stage||"").trim().slice(0,60),
+      location:String(item.location||"").trim().slice(0,120),
+      website:String(item.website||"").trim().slice(0,300),
+      status:"pending_review"
+    };
+    if(payload.name.length<2||payload.description.length<10)throw new Error("Add a name and a description of at least 10 characters.");
+    const {data,error}=await client.from("startup_listings").insert(payload).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+
+
+  async function reviewStartupListing(listingId,statusValue){
+    if(!client||!currentUser)throw new Error("Sign in to review Launchpad listings.");
+    if(!["published","removed"].includes(statusValue))throw new Error("Invalid Launchpad review decision.");
+    const {error}=await client.from("startup_listings").update({status:statusValue})
+      .eq("id",listingId).in("status",["pending_review","draft"]);
+    if(error)throw error;
+  }
+
   async function createEvent(event){
     if(!client||!currentUser)throw new Error("Sign in to create an event.");
     const format=event.format==="In person"?"in_person":event.format==="Hybrid"?"hybrid":"online";
@@ -425,11 +494,92 @@
     const payload={
       display_name:String(profile.name||"").trim(),headline:String(profile.headline||""),
       location:String(profile.location||""),about:String(profile.about||""),
-      website:String(profile.website||""),updated_at:new Date().toISOString(),...(profile.company!==undefined?{company:String(profile.company||"")}: {})
+      website:String(profile.website||""),updated_at:new Date().toISOString(),
+      ...(profile.company!==undefined?{company:String(profile.company||"")}: {}),
+      ...(profile.visibility!==undefined?{visibility:String(profile.visibility)}:{})
     };
     const {data,error}=await client.from("profiles").update(payload).eq("user_id",currentUser.id).select("display_name,headline,about,location,company,website").single();
     if(error)throw error;
     return data;
+  }
+
+
+  async function saveDatingProfile(profile){
+    if(!client||!currentUser)throw new Error("Sign in before editing Dating.");
+    const payload={
+      user_id:currentUser.id,
+      display_name:String(profile.displayName||"").trim().slice(0,100),
+      bio:String(profile.bio||"").trim().slice(0,1000),
+      location:String(profile.location||"").trim().slice(0,100),
+      interests:Array.isArray(profile.interests)?profile.interests.map(x=>String(x).trim()).filter(Boolean).slice(0,20):[],
+      discoverable:Boolean(profile.discoverable),
+      updated_at:new Date().toISOString()
+    };
+    if(!payload.display_name)throw new Error("Add a display name to your Dating profile.");
+    const {data,error}=await client.from("dating_profiles").upsert(payload,{onConflict:"user_id"}).select("display_name,bio,location,interests,discoverable").single();
+    if(error)throw error;
+    return data;
+  }
+  async function expressDatingInterest(targetUserId){
+    if(!client||!currentUser)throw new Error("Sign in to express interest.");
+    const {data,error}=await client.rpc("express_dating_interest",{p_target_user_id:targetUserId});
+    if(error)throw error;
+    return data;
+  }
+  async function createReport(targetType,targetId,reason,details=""){
+    if(!client||!currentUser)throw new Error("Sign in to report content.");
+    const allowed=["profile","post","comment","message","organization","event","community"];
+    if(!allowed.includes(targetType))throw new Error("This item cannot be reported.");
+    if(!targetId)throw new Error("The item to report could not be identified.");
+    const {data,error}=await client.from("reports").insert({
+      reporter_id:currentUser.id,target_type:targetType,target_id:targetId,
+      reason:String(reason||"").trim().slice(0,120),details:String(details||"").trim().slice(0,3000),status:"open"
+    }).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+  async function blockMember(targetUserId){
+    if(!client||!currentUser)throw new Error("Sign in before blocking a member.");
+    if(!targetUserId||targetUserId===currentUser.id)throw new Error("That member cannot be blocked.");
+    const {error}=await client.from("blocks").upsert(
+      {blocker_id:currentUser.id,blocked_id:targetUserId},
+      {onConflict:"blocker_id,blocked_id",ignoreDuplicates:true}
+    );
+    if(error)throw error;
+  }
+  async function markNotificationRead(notificationId){
+    if(!client||!currentUser)throw new Error("Sign in to manage notifications.");
+    const {error}=await client.from("notifications").update({read_at:new Date().toISOString()})
+      .eq("id",notificationId).eq("user_id",currentUser.id).is("read_at",null);
+    if(error)throw error;
+  }
+  async function markAllNotificationsRead(){
+    if(!client||!currentUser)throw new Error("Sign in to manage notifications.");
+    const {error}=await client.from("notifications").update({read_at:new Date().toISOString()})
+      .eq("user_id",currentUser.id).is("read_at",null);
+    if(error)throw error;
+  }
+
+  async function saveNotificationPreferences(preferences){
+    if(!client||!currentUser)throw new Error("Sign in to save notification preferences.");
+    const payload={
+      user_id:currentUser.id,
+      connection_updates:preferences.connections!==false,
+      event_updates:preferences.events!==false,
+      opportunity_updates:preferences.opportunities!==false,
+      community_updates:preferences.community!==false,
+      email_digest:preferences.email===true,
+      updated_at:new Date().toISOString()
+    };
+    const {data,error}=await client.from("notification_preferences").upsert(payload,{onConflict:"user_id"})
+      .select("connection_updates,event_updates,opportunity_updates,community_updates,email_digest").single();
+    if(error)throw error;
+    return data;
+  }
+  async function reviewReport(reportId,statusValue){
+    if(!client||!currentUser)throw new Error("Sign in to review reports.");
+    const {error}=await client.rpc("review_report",{p_report_id:reportId,p_status:statusValue});
+    if(error)throw error;
   }
 
   window.TFNBackend=Object.freeze({
@@ -437,7 +587,9 @@
     getAllowedRoles:allowedRoles,canUseRole,openAuthDialog:openAuth,saveProfile,refreshWorkspace,
     createPost,createComment,togglePostReaction,toggleFollow,createConnectionRequest,respondConnectionRequest,
     toggleCommunityMembership,registerEvent,cancelEvent,applyOpportunity,startConversation,sendMessage,
-    createEvent,createOpportunity,createCommunity,submitRoleApplication,reviewRoleApplication
+    createEvent,createOpportunity,createCommunity,createStartupListing,reviewStartupListing,submitRoleApplication,reviewRoleApplication,
+    saveDatingProfile,expressDatingInterest,createReport,blockMember,markNotificationRead,
+    markAllNotificationsRead,reviewReport,saveNotificationPreferences
   });
   init().catch(error=>{status("BACKEND INIT FAILED · PREVIEW","warning");console.error("TFN backend initialization:",error.message);});
 })();
