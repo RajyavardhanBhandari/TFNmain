@@ -9,7 +9,7 @@ const roles={
  "Professional / Service Provider":{short:"Professional",initials:"PR",theme:"blue",tagline:"Make your expertise discoverable. Find meaningful work.",nav:[["home","Professional overview","⌂"],["profile","Professional profile","◉"],["services","My services","◇"],["leads","Enquiries & leads","↗"],["discover","Discover ecosystem","⌕"],["opportunities","Jobs & projects","✳"],["events","Events","▦"],["messages","Messages","✉"]]},
  "TFN Admin":{short:"Admin",initials:"AD",theme:"dark",tagline:"Protect trust, quality and the health of the ecosystem.",nav:[["home","Admin overview","⌂"],["approvals","Role approvals","✓"],["moderation","Moderation queue","⚑"],["people","Members","♧"],["organizations","Organizations","◇"],["events","Events oversight","▦"],["analytics","Platform analytics","▥"],["settings","Platform settings","⚙"]]}
 };
-const people=[
+let people=[
  {id:"p1",name:"Maya Kapoor",role:"Partner · Northstar Ventures",kind:"Investor",place:"Mumbai",bio:"Backing ambitious founders across fintech, consumer and climate.",tags:["Early-stage","Fintech","Climate"],mutual:12,initials:"MK"},
  {id:"p2",name:"Aarav Mehta",role:"Founder · OrbitPay",kind:"Founder",place:"Bengaluru",bio:"Building simple financial infrastructure for India's small businesses.",tags:["B2B SaaS","Fintech","Payments"],mutual:8,initials:"AM"},
  {id:"p3",name:"Isha Verma",role:"Founder · TerraLoop",kind:"Founder",place:"Delhi",bio:"Making circular supply chains work at the scale of our cities.",tags:["ClimateTech","Impact","Circularity"],mutual:6,initials:"IV"},
@@ -18,6 +18,7 @@ const people=[
  {id:"p6",name:"Devansh Rao",role:"Community Lead · E-Cell Network",kind:"E-Cell",place:"Jaipur",bio:"Building founder communities and campus-to-company pathways.",tags:["E-Cell","Community","Campus"],mutual:9,initials:"DR"},
  {id:"p7",name:"Nikhil Sethi",role:"Startup enthusiast · Community member",kind:"Startup Enthusiast",place:"Lucknow",bio:"Curious about startups, product thinking and the people building the future.",tags:["Startup curious","Product","Community"],mutual:3,initials:"NS"}
 ];
+const demoPeople=people.slice();
 const seedPosts=[
  {id:"s1",name:"Aarav Mehta",role:"Founder · OrbitPay",time:"18 min ago",text:"Your first 10 customers are not a growth problem. They are a listening opportunity. Sit with them, understand the workflow, and build what removes friction.",tags:["Founders","Building in public"],likes:38,comments:12,liked:false,saved:false},
  {id:"s2",name:"Maya Kapoor",role:"Partner · Northstar Ventures",time:"1 hr ago",text:"What is one metric you wish more seed-stage founders tracked before raising? For me, it is activation by cohort, not just total sign-ups.",tags:["Fundraising","Startups"],likes:64,comments:21,liked:false,saved:false},
@@ -29,23 +30,26 @@ const startups=[
  {id:"st3",name:"MediRoute",category:"HealthTech · Access",description:"Connecting local clinics with smarter diagnostic workflows.",stage:"Bootstrapped",location:"Lucknow",founder:"Naman S.",mark:"M",tone:"rose",tags:["Health","Access","SaaS"]},
  {id:"st4",name:"Fieldnote",category:"AgriTech · AI",description:"Actionable farm insights for a more resilient food system.",stage:"MVP",location:"Pune",founder:"Sana K.",mark:"F",tone:"lilac",tags:["AgriTech","AI","Climate"]}
 ];
-const communities=[
+let communities=[
  {id:"c1",name:"Your Startup Is Cooked",members:"3.5k",desc:"No-fluff conversations about the messy reality of building.",topic:"Founders",art:"YSIC",tone:"peach"},
  {id:"c2",name:"The Cap Table",members:"1.2k",desc:"Fundraising, term sheets, ownership and investor conversations.",topic:"Fundraising",art:"TC",tone:"lilac"},
  {id:"c3",name:"AI Economy",members:"980",desc:"Builders exploring applied AI, agents and new business models.",topic:"AI & Tech",art:"AI",tone:"mint"},
  {id:"c4",name:"FoundHers",members:"760",desc:"A supportive space for women building and backing companies.",topic:"Founders",art:"FH",tone:"rose"}
 ];
-const events=[
+const demoCommunities=communities.slice();
+let events=[
  {id:"e1",day:"22",month:"DEC",title:"The Founder Room: Building your first GTM engine",type:"Online",location:"Virtual",host:"TFN Community",time:"6:00 PM IST",attendees:128,capacity:200,tag:"Founder learning",price:"Free"},
  {id:"e2",day:"08",month:"JAN",title:"Capital Connect: Investor office hours",type:"In person",location:"Bengaluru",host:"Northstar Ventures",time:"11:00 AM IST",attendees:42,capacity:60,tag:"Networking",price:"Free"},
  {id:"e3",day:"17",month:"JAN",title:"Campus to Company: E-Cell Summit",type:"Hybrid",location:"Lucknow",host:"University Innovation Network",time:"10:00 AM IST",attendees:210,capacity:300,tag:"Ecosystem",price:"₹299"}
 ];
-const opportunities=[
+const demoEvents=events.slice();
+let opportunities=[
  {id:"o1",kind:"Hiring",title:"Founding Product Designer",org:"OrbitPay",location:"Bengaluru · Hybrid",desc:"Work directly with the founding team to shape a new financial product.",tags:["Full-time","0–2 years"],posted:"2 days ago"},
  {id:"o2",kind:"Funding",title:"Pre-seed applications open",org:"Northstar Ventures",location:"India · Remote",desc:"Backing ambitious teams across fintech, climate and consumer.",tags:["Pre-seed","₹25L–₹2Cr"],posted:"4 days ago"},
  {id:"o3",kind:"Program",title:"DeepTech Founder Fellowship",org:"AIC Launchpad",location:"Pune · Hybrid",desc:"A 6-week support program for research-led teams preparing to pilot.",tags:["Cohort","Applications open"],posted:"1 week ago"},
  {id:"o4",kind:"Collaboration",title:"Looking for a growth partner",org:"TerraLoop",location:"Delhi · Flexible",desc:"Seeking a hands-on growth collaborator for a circular economy venture.",tags:["Collaboration","ClimateTech"],posted:"1 week ago"}
 ];
+const demoOpportunities=opportunities.slice();
 const matches=[
  {id:"m1",name:"Ananya S.",role:"Founder · HealthTech",location:"Bengaluru",bio:"Building accessible diagnostics. Loves long walks, books and conversations about big ideas.",tags:["Founder","HealthTech","Travel"],modes:["romantic","professional"],initials:"AS"},
  {id:"m2",name:"Rohan M.",role:"Product Lead · SaaS",location:"Mumbai",bio:"Curious by default. Building products by day, finding new coffee spots by weekend.",tags:["Product","SaaS","Music"],modes:["romantic"],initials:"RM"},
@@ -65,7 +69,7 @@ const defaults={
 let state=loadState(), view="home",toastTimer;
 state.matchPasses=Array.isArray(state.matchPasses)?state.matchPasses:[];
 function loadState(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");if(!x||typeof x!=="object")return structuredClone(defaults);const s={...defaults,...x};s.profile={...defaults.profile,...(x.profile||{})};for(const k of ["posts","connections","follows","joined","rsvps","saved","applied","conversations","customEvents","customOpportunities","customCommunities","customStartups","roleRequests","auditLog","matchLikes","checkedInEvents","eventWaitlists","applicationSubmissions","blockedMembers","reportedThreads"])s[k]=Array.isArray(x[k])?x[k].slice(0,500):structuredClone(defaults[k]);s.postComments=x.postComments&&typeof x.postComments==="object"?x.postComments:{};s.filters={...defaults.filters,...(x.filters||{})};s.privacy={...defaults.privacy,...(x.privacy||{})};s.notify={...defaults.notify,...(x.notify||{})};s.tools={...defaults.tools,...(x.tools||{})};if(!roles[s.activeRole])s.activeRole="Startup Enthusiast";return s;}catch{return structuredClone(defaults);}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch{toast("Browser storage is unavailable.");}}
+function save(){try{if(state.liveMode)return;localStorage.setItem(KEY,JSON.stringify(state));}catch{toast("Browser storage is unavailable.");}}
 function esc(v=""){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function ini(v="TFN"){return v.trim().split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join("").toUpperCase();}
 function avatar(name,cls=""){return `<span class="avatar ${cls}">${esc(ini(name))}</span>`;}
@@ -220,8 +224,19 @@ document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLower
 // All browser-local data is illustrative. Production authorization is server-side.
 // -----------------------------------------------------------------------------
 function isOpenCommunityRole(){return state.activeRole==="Startup Enthusiast";}
-function mayConnectTo(person){return !!person && !(state.blockedMembers||[]).includes(person.name) && (!isOpenCommunityRole() || person.kind==="Startup Enthusiast");}
-function mayMessagePerson(person){return !!person && !(state.blockedMembers||[]).includes(person.name) && (!isOpenCommunityRole() || person.kind==="Startup Enthusiast");}
+function mayConnectTo(person){
+ if(!person||(state.blockedMembers||[]).includes(person.name))return false;
+ if(state.liveMode){
+  if(typeof person.isRestrictedRole!=="boolean")return false;
+  return isOpenCommunityRole()?!person.isRestrictedRole:person.isRestrictedRole;
+ }
+ return !isOpenCommunityRole()||person.kind==="Startup Enthusiast";
+}
+function mayMessagePerson(person){
+ if(!mayConnectTo(person))return false;
+ if(state.liveMode)return (state.connections||[]).includes(person.id);
+ return true;
+}
 function allEvents(){return [...events,...(state.customEvents||[])];}
 function allOpportunities(){return [...opportunities,...(state.customOpportunities||[])];}
 function allCommunities(){return [...communities,...(state.customCommunities||[])];}
@@ -545,13 +560,57 @@ function renderRight(){
 
 // Limited bridge for the authenticated backend. The app state remains private to this module.
 window.TFN_APP = Object.freeze({
- applyAccount(profile, allowedRoles) {
+ applyAccount(profile, allowedRoles, authenticated=false) {
   const permitted = [...new Set((Array.isArray(allowedRoles) ? allowedRoles : []).filter(role => Object.prototype.hasOwnProperty.call(roles, role)))];
   state.profile = { ...state.profile, ...(profile || {}) };
   if (!permitted.length) permitted.push("Startup Enthusiast");
   if (!permitted.includes(state.activeRole)) state.activeRole = permitted[0];
   state.matchMode = "professional";
-  save(); render();
+  if(authenticated){
+   state.liveMode=true;
+   people=[];communities=[];events=[];opportunities=[];
+   state.posts=[];state.postComments={};state.connections=[];state.follows=[];state.joined=[];state.rsvps=[];
+   state.eventWaitlists=[];state.applied=[];state.applicationSubmissions=[];state.conversations=[];state.activeChat="";
+   state.incomingRequests=[];state.outgoingRequests=[];state.customEvents=[];state.customOpportunities=[];state.customCommunities=[];state.customStartups=[];
+  }
+  render();
+ },
+ applyLiveData(data) {
+  people=Array.isArray(data.people)?data.people:[];
+  communities=Array.isArray(data.communities)?data.communities:[];
+  events=Array.isArray(data.events)?data.events:[];
+  opportunities=Array.isArray(data.opportunities)?data.opportunities:[];
+  state.liveMode=true;
+  state.posts=data.posts||[];
+  state.postComments=data.postComments||{};
+  state.follows=data.follows||[];
+  state.connections=data.connections||[];
+  state.incomingRequests=data.incomingRequests||[];
+  state.outgoingRequests=data.outgoingRequests||[];
+  state.joined=data.joined||[];
+  state.rsvps=data.rsvps||[];
+  state.eventWaitlists=data.eventWaitlists||[];
+  state.applied=data.applied||[];
+  state.applicationSubmissions=data.applicationSubmissions||[];
+  state.conversations=data.conversations||[];
+  state.activeChat=data.activeChat||"";
+  state.inboxTab="all";
+  state.customEvents=[];state.customOpportunities=[];state.customCommunities=[];state.customStartups=[];
+  render();
+ },
+ clearLiveData() {
+  const profile={...state.profile};
+  state={...structuredClone(defaults),profile,liveMode:true};
+  state.posts=[];state.postComments={};state.connections=[];state.follows=[];state.joined=[];state.rsvps=[];
+  state.eventWaitlists=[];state.applied=[];state.applicationSubmissions=[];state.conversations=[];
+  state.incomingRequests=[];state.outgoingRequests=[];state.customEvents=[];state.customOpportunities=[];state.customCommunities=[];state.customStartups=[];
+  people=[];communities=[];events=[];opportunities=[];
+  render();
+ },
+ resetPreview() {
+  state=structuredClone(defaults);
+  people=demoPeople.slice();communities=demoCommunities.slice();events=demoEvents.slice();opportunities=demoOpportunities.slice();
+  render();
  },
  setRole(role) {
   if (!Object.prototype.hasOwnProperty.call(roles, role)) return false;
