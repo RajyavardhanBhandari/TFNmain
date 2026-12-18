@@ -27,7 +27,11 @@ assert.ok(!/grant execute on all functions in schema private/i.test(schema), "Pr
 assert.ok(!/grant execute on function private\.has_role_for/i.test(schema), "Do not expose arbitrary role lookup");
 assert.match(backend, /signInWithOtp/);
 assert.match(backend, /getAllowedRoles/);
-assert.match(backend, /SIGNED OUT · CONTENT PREVIEW/);
+assert.match(backend, /SIGNED OUT · PREVIEW/);
+assert.match(backend, /rpc\("discoverable_profiles"\)/);
+assert.match(backend, /cancel_event_registration/);
+assert.match(backend, /createConnectionRequest/);
+assert.match(backend, /applyOpportunity/);
 assert.match(backend, /event\.target===dismiss/);
 assert.match(config, /supabasePublishableKey/);
 const configCode = config.replace(/\/\/.*$/gm, "");
