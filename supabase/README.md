@@ -1,35 +1,75 @@
 # TFN Main backend foundation
 
-This folder contains the first-pass relational model for TFN Main. It is separate from TFN News.
+This folder contains the first-pass relational backend model for TFN Main. It is a separate product and database from TFN News.
 
-## Important boundary
+## Non-negotiable environment boundary
 
-- Apply this schema only to a new, dedicated TFN Main Supabase project.
+- Apply this SQL only to a new, dedicated TFN Main Supabase project.
 - Never apply it to the existing TFNnewsApp project.
-- This file is a reviewed implementation draft, not a live migration: this repository does not yet have an approved TFN Main project or project-specific migration history.
-- Before applying, create a migration with the Supabase CLI (\`supabase migration new tfn_main_core\`) and copy the reviewed contents of \`schema.sql\` into the generated migration. Do not invent or reuse a timestamp.
-- After applying, run \`supabase test db\`, inspect the security/performance advisors and execute the acceptance scenarios in the backend implementation plan.
+- The file is a version-controlled schema draft, not an applied migration. No dedicated TFN Main project is connected yet.
+- Do not use a browser/service-role secret in the client. Only the project URL and publishable key belong in tfn-config.js.
+- Before public launch, have a database engineer review the SQL and security model, run the migration on a fresh project, and run the acceptance/security tests.
 
-## Included foundations
+## Create the first migration
 
-- Auth user bootstrap creates a profile and only the open Startup Enthusiast role.
-- Restricted role assignments are granted only through admin-reviewed applications.
-- Organization membership is separate from personal roles.
-- Follows are distinct from accepted connections; blocking overrides relationship operations.
-- Public/member/connection/role-scoped posts have database-level access policies.
-- Communities, events, opportunities, applications, notifications, reports and media ownership have RLS.
-- Event registration is transactional and capacity-aware, with a waitlist path.
-- Conversation access is participant-only; conversation creation and context-transfer actions use server-checked RPCs.
-- Dating profiles are opt-in; matches require reciprocal interest; context transfer requires the other participant's approval.
-- Sensitive role reviews, Dating matches and context transfers append audit events.
+From the repository root, after configuring the Supabase CLI for the dedicated project:
 
-## Configuration
+\`\`\`sh
+supabase init
+supabase link --project-ref YOUR_TFN_MAIN_PROJECT_REF
+supabase migration new tfn_main_core
+\`\`\`
 
-1. Create a dedicated project in the approved Supabase organization and region.
-2. Enable email magic links/OTP and set exact application redirect URLs.
-3. Configure the browser publishable key and project URL in \`tfn-config.js\`.
-4. Never place a secret/service-role key in browser code or repository history.
-5. Apply the generated migration, then run RLS tests and security advisors.
-6. Connect the remaining social, events, opportunities, messaging, matching and admin surfaces to these tables/RPCs before public launch.
+Copy the reviewed contents of schema.sql into the newly created migration file. Do not invent or reuse a migration timestamp. Apply only after reviewing the SQL and confirming the linked ref is the new TFN Main project:
 
-The frontend helper currently supports passwordless email sign-in and account/approved-role loading. Other feature surfaces remain preview-only until their APIs are connected and tested in a real project.
+\`\`\`sh
+supabase db push
+supabase test db
+\`\`\`
+
+Review Supabase Security Advisor and Performance Advisor after migration. Add automated pgTAP tests for the acceptance cases in docs/BACKEND_IMPLEMENTATION_PLAN.md before beta.
+
+## Identity and first administrator
+
+- Configure Supabase Auth email OTP/magic links.
+- Add the deployed app origin and local test origin to the Auth redirect allow-list.
+- The auth trigger creates a profile and only the open Startup Enthusiast assignment.
+- Restricted roles are granted only after a TFN Admin reviews an application. The app does not accept roles from editable user metadata.
+- Bootstrap the first TFN Admin only through a trusted SQL Editor session, after verifying the identity and email. Replace the placeholder with the founder/admin's exact confirmed email:
+
+\`\`\`sql
+insert into public.role_assignments (user_id, role_key, status, granted_by)
+select id, 'tfn_admin', 'active', id
+from auth.users
+where lower(email) = lower('REPLACE_WITH_CONFIRMED_ADMIN_EMAIL')
+  and email_confirmed_at is not null
+on conflict (user_id, role_key, organization_id)
+do update set status = 'active', granted_by = excluded.granted_by, granted_at = now(), revoked_at = null;
+\`\`\`
+
+Do not seed TFN Admin for all accounts or grant admin through browser UI. Record the bootstrap in your deployment/audit log. Subsequent role changes must use the audited review RPC.
+
+## Implemented data/security foundations
+
+- A single person identity with multiple approved role assignments.
+- Organizations with distinct memberships and owner bootstrap.
+- Restricted role applications, with E-Cell applications requiring an institution and supporting evidence.
+- Follow, connection request, accepted connection and block tables kept separate.
+- Social posts/comments/reactions with role and visibility checks.
+- Communities, events, opportunities and private applications.
+- Participant-only messages and explicit social/professional/Dating conversation contexts.
+- Dating opt-in and reciprocal interest before matches.
+- Mutual-consent conversation context transfer.
+- Notifications, reports, media ownership and audit events.
+- RLS enabled on every public table, least-privilege grants and admin-only review-state changes.
+
+## Browser configuration
+
+1. Create the dedicated project and configure Auth as described above.
+2. Set supabaseUrl and supabasePublishableKey in tfn-config.js.
+3. Never commit keys for a production account to a public repo. Use the intended public publishable key only; it must not confer privileged database access.
+4. Confirm the sign-in redirect returns to the correct deployed app origin.
+
+## Current integration boundary
+
+The browser currently supports passwordless sign-in and loading the authenticated profile plus server-approved workspace roles. The remaining feeds, people search, applications, events, messaging, dating, media, admin and analytics screens remain labelled preview content until each surface is connected to these APIs and tested with real authenticated users. This is not a production launch or a completed backend deployment.
