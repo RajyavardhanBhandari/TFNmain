@@ -320,6 +320,15 @@
     return data;
   }
 
+
+  async function reviewStartupListing(listingId,statusValue){
+    if(!client||!currentUser)throw new Error("Sign in to review Launchpad listings.");
+    if(!["published","removed"].includes(statusValue))throw new Error("Invalid Launchpad review decision.");
+    const {error}=await client.from("startup_listings").update({status:statusValue})
+      .eq("id",listingId).in("status",["pending_review","draft"]);
+    if(error)throw error;
+  }
+
   async function createEvent(event){
     if(!client||!currentUser)throw new Error("Sign in to create an event.");
     const format=event.format==="In person"?"in_person":event.format==="Hybrid"?"hybrid":"online";
@@ -578,7 +587,7 @@
     getAllowedRoles:allowedRoles,canUseRole,openAuthDialog:openAuth,saveProfile,refreshWorkspace,
     createPost,createComment,togglePostReaction,toggleFollow,createConnectionRequest,respondConnectionRequest,
     toggleCommunityMembership,registerEvent,cancelEvent,applyOpportunity,startConversation,sendMessage,
-    createEvent,createOpportunity,createCommunity,createStartupListing,submitRoleApplication,reviewRoleApplication,
+    createEvent,createOpportunity,createCommunity,createStartupListing,reviewStartupListing,submitRoleApplication,reviewRoleApplication,
     saveDatingProfile,expressDatingInterest,createReport,blockMember,markNotificationRead,
     markAllNotificationsRead,reviewReport,saveNotificationPreferences
   });
