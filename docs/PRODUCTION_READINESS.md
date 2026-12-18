@@ -1,46 +1,40 @@
-# TFN Main — Production readiness
+# TFN Main — production readiness
 
-## Delivered in this branch
+## Delivered
 
-- Eight role-specific workspace navigation systems and home dashboard variants.
+- Eight role-specific workspace navigation systems and the 33-view static frontend preview.
 - Shared shell for identity, search, profile entry point, notifications, events, communities and messages.
-- Social, Discover, Connect, Match, Launchpad, Communities, Events, Opportunities, Messages, Founder Toolkit, profile, startup profile, Live, Ask TFN, Settings, and a planned TFN Learning surface.
-- Startup Enthusiast follow-vs-connect restrictions in Discover and shared suggestions.
-- Browser-local preview workflows for follows, connection state, public comments, RSVP, custom event drafts, opportunity drafts, community proposals, Launchpad submissions, role requests, application interest, admin review, conversation block/report and Dating inbox visibility.
-- Mobile responsive layout and a responsive shared shell.
-- Automated static and render smoke checks.
+- Browser-local preview workflows covering the main product journeys.
+- Mobile-responsive layout and front-end UI/render smoke tests.
+- A dedicated Supabase project for TFN Main in Mumbai (`ap-south-1`), separate from TFN News.
+- Applied database baseline: 33 public tables, 9 role types and RLS on all 33 public tables.
+- Authenticated users receive only the default Startup Enthusiast role at signup; restricted roles are server-approved.
+- The browser uses a Supabase URL and publishable key only. No service-role/secret key is exposed.
+- Cloudflare Pages deployment instructions and baseline security headers.
 
-## Not production-ready
+## Verified on the dedicated Supabase project
 
-- Recovery, MFA, account deletion and complete session-management UX. Passwordless email sign-in and profile/approved-role bootstrap are scaffolded on the backend foundation branch but remain unconfigured until a dedicated project is created.
-- Database/API persistence or multi-user synchronization.
-- Production-wide server-side role, organization and membership authorization coverage. Core RLS policies, org ownership and review protections are drafted; they are not yet applied or live.
-- Actual connection request acceptance and warm introductions.
-- Real-time messaging, moderation, push/email notifications and file attachments.
-- Live dating/professional matching and mutual context transfer.
-- Actual event publishing, capacity reconciliation, waitlist promotion, QR generation/validation, reminder delivery and attendee privacy enforcement.
-- Production opportunity/application review and private attachments.
-- Organization onboarding, ownership validation and team permissions.
-- Media upload/storage, AI services, billing, analytics and admin operations.
-- A separate TFN Main backend project and deployment target. Neither is configured yet.
+- Database status: healthy.
+- Database engine: PostgreSQL 17.
+- 33 public tables created.
+- 33/33 public tables have RLS enabled.
+- The `anon` role has no direct table grants.
+- Supabase Security Advisor: no current findings.
+- Supabase health checks: no current findings.
+- Supabase performance checks: no warning-level findings. Informational unindexed-FK notices remain and can be addressed as query patterns are validated.
 
-## Verification completed
+## Still not production-ready
 
-- JavaScript syntax validation.
-- CSS brace-balance validation.
-- Render smoke tests for all eight roles.
-- Render smoke tests for 33 app views with no undefined output.
-- Permission-render test: Startup Enthusiast can follow a restricted profile but does not see direct Connect controls in Discover or the shared suggestions rail.
-- Dating inbox visibility test: sample dating conversations stay hidden while Dating is disabled.
+- The Cloudflare Pages project has not yet been created; there is no public app URL.
+- Supabase's default email sender is not suitable for public onboarding. Configure custom SMTP and verify delivery to non-team addresses.
+- First TFN Admin has not been bootstrapped. Do this only after the account email is verified and confirmed.
+- No pgTAP test suite or adversarial multi-user RLS acceptance suite has been run.
+- Feeds, people search, connections, event flows, communities, opportunities, inbox, Dating, media, admin review, notifications and analytics remain preview-only until connected to real database/API calls.
+- No production moderation operations, rate limits, Turnstile checks, push notifications, payment flows or backup/restore procedures have been fully exercised.
+- No full cross-browser/mobile E2E tests against the live Supabase project have been completed.
 
-These tests validate the front-end preview. They do not replace a browser-based end-to-end test against authenticated services.
+## Release gate
 
+Do not invite real members until Cloudflare Pages is deployed, Auth redirects and custom SMTP are configured, the first admin is securely bootstrapped, critical RLS tests pass for multiple user roles, and every live screen has been checked for real persistence and appropriate permissions.
 
-## Backend foundation branch status
-
-- Added a 33-table database schema draft with row-level security enabled for every public table.
-- Added role bootstrap, admin-reviewed role assignment RPC, organization owner and invitation policies, connection, event registration, conversation and Dating/context-transfer RPC foundations.
-- Added passwordless email Auth scaffolding and an approved-role workspace bridge in the frontend.
-- Added backend structure/security-boundary CI checks.
-
-These are repository changes only. No database migration has been applied, no TFN Main project keys are configured, and all content modules except identity remain preview-only. Production readiness must be re-evaluated after the migration is applied, SQL tests/advisors pass, content APIs are wired, and authenticated end-to-end security tests succeed.
+The free-tier stack is suitable for a controlled MVP and pilot, not a production SLA. Supabase Free can pause after inactivity and does not provide automatic database backups. Review [the deployment/free-tier guide](../DEPLOYMENT.md) and [the backend setup notes](../supabase/README.md) before public testing.
