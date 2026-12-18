@@ -145,7 +145,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .page-content{padding:36px 34px 76px;min-height:calc(100vh - 78px)}
 .page-heading{margin-bottom:26px;align-items:flex-end}
 .eyebrow{font-size:9px;letter-spacing:1.65px;color:#858b82}
-.page-heading h1{font-size:36px;line-height:1.08;letter-spacing:-1.1px;margin:10px 0 8px}
+.page-heading h1{font-size:36px;line-height:1.08;letter-spacing:-1.1px;margin:10px 0 8px} .page-heading h1,.role-hero h2,.modal-head h2{font-family:Georgia,'Times New Roman',serif;font-weight:600;letter-spacing:-.6px}
 .page-heading p{font-size:13px;line-height:1.65;color:#687168}
 .heading-actions{display:flex;align-items:center;gap:8px}
 .btn{min-height:42px;padding:11px 17px;border-radius:9px;font-size:12px;letter-spacing:.005em}

@@ -41,7 +41,7 @@ for (const required of [
 
 assert.match(js, /Attendance is yours to control\./);
 assert.match(js, /Separate contexts\. Mutual consent\./);
-assert.match(js, /assets\/tfn-logo\.svg/, "Application must use the TFN master logo asset");
+assert.match(js, /assets\/tfn-logo\.webp/, "Application must use the TFN master logo asset");
 assert.match(js, /mayConnectTo\(person\)/, "Shared suggestions must respect role connection permissions");
 assert.match(css, /--forest:#263a30/, "TFN brand forest token must be defined");
 assert.match(readme, /dedicated stakeholder workspaces|role-specific workspaces/i);
