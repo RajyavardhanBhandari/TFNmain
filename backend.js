@@ -63,7 +63,7 @@
     const [
       profiles,posts,communities,eventsList,opportunitiesList,followRows,connectionRows,
       requestRows,communityMemberships,eventRegistrations,eventWaitlist,applications,participantRows,
-      roleApplicationRows,notificationRows,blockedRows,reportRows
+      roleApplicationRows,notificationRows,blockedRows,reportRows,notificationPreferenceRows
     ]=await Promise.all([
       rows(client.rpc("discoverable_profiles")),
       rows(client.from("posts").select("id,author_id,body,visibility,status,created_at").eq("status","published").order("created_at",{ascending:false}).limit(60)),
@@ -85,7 +85,8 @@
       rows(client.from("blocks").select("blocked_id").eq("blocker_id",user.id)),
       accountRoles.includes("TFN Admin")
         ?rows(client.from("reports").select("id,target_type,target_id,reason,details,status,created_at").in("status",["open","reviewing"]).order("created_at",{ascending:false}).limit(100))
-        :Promise.resolve([])
+        :Promise.resolve([]),
+      rows(client.from("notification_preferences").select("connection_updates,event_updates,opportunity_updates,community_updates,email_digest").eq("user_id",user.id))
     ]);
     const postIds=posts.map(post=>post.id);
     const conversationIds=participantRows.map(row=>row.conversation_id);
@@ -194,6 +195,7 @@
         createdAt:relativeTime(row.created_at)
       })),
       notifications:notificationRows,
+      notificationPreferences:notificationPreferenceRows[0]||{connection_updates:true,event_updates:true,opportunity_updates:true,community_updates:true,email_digest:false},
       blockedMemberIds:blockedRows.map(row=>row.blocked_id),
       datingProfile:datingProfile||null,
       datingCandidates:datingCandidates.map(profile=>({
@@ -522,6 +524,23 @@
       .eq("user_id",currentUser.id).is("read_at",null);
     if(error)throw error;
   }
+
+  async function saveNotificationPreferences(preferences){
+    if(!client||!currentUser)throw new Error("Sign in to save notification preferences.");
+    const payload={
+      user_id:currentUser.id,
+      connection_updates:preferences.connections!==false,
+      event_updates:preferences.events!==false,
+      opportunity_updates:preferences.opportunities!==false,
+      community_updates:preferences.community!==false,
+      email_digest:preferences.email===true,
+      updated_at:new Date().toISOString()
+    };
+    const {data,error}=await client.from("notification_preferences").upsert(payload,{onConflict:"user_id"})
+      .select("connection_updates,event_updates,opportunity_updates,community_updates,email_digest").single();
+    if(error)throw error;
+    return data;
+  }
   async function reviewReport(reportId,statusValue){
     if(!client||!currentUser)throw new Error("Sign in to review reports.");
     const {error}=await client.rpc("review_report",{p_report_id:reportId,p_status:statusValue});
@@ -535,7 +554,7 @@
     toggleCommunityMembership,registerEvent,cancelEvent,applyOpportunity,startConversation,sendMessage,
     createEvent,createOpportunity,createCommunity,submitRoleApplication,reviewRoleApplication,
     saveDatingProfile,expressDatingInterest,createReport,blockMember,markNotificationRead,
-    markAllNotificationsRead,reviewReport
+    markAllNotificationsRead,reviewReport,saveNotificationPreferences
   });
   init().catch(error=>{status("BACKEND INIT FAILED · PREVIEW","warning");console.error("TFN backend initialization:",error.message);});
 })();
