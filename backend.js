@@ -66,7 +66,7 @@
       roleApplicationRows,notificationRows,blockedRows,reportRows,notificationPreferenceRows,startupListingRows
     ]=await Promise.all([
       rows(client.rpc("discoverable_profiles")),
-      rows(client.from("posts").select("id,author_id,body,visibility,status,created_at").eq("status","published").order("created_at",{ascending:false}).limit(60)),
+      rows(client.from("posts").select("id,author_id,body,visibility,status,created_at,media_asset_id").eq("status","published").order("created_at",{ascending:false}).limit(60)),
       rows(client.from("communities").select("id,name,description,topic,visibility,status,created_at").eq("status","published").order("created_at",{ascending:false}).limit(100)),
       rows(client.from("events").select("id,title,description,format,location,starts_at,ends_at,capacity,status,visibility,created_by,attendee_visibility").eq("status","published").order("starts_at",{ascending:true}).limit(100)),
       rows(client.from("opportunities").select("id,kind,title,description,location,visibility,required_role_key,status,closes_at,created_by,created_at").eq("status","published").order("created_at",{ascending:false}).limit(100)),
@@ -91,11 +91,13 @@
     ]);
     const postIds=posts.map(post=>post.id);
     const conversationIds=participantRows.map(row=>row.conversation_id);
-    const [comments,reactions,allParticipants,conversations]=await Promise.all([
+    const mediaAssetIds=[...new Set(posts.map(post=>post.media_asset_id).filter(Boolean))];
+    const [comments,reactions,allParticipants,conversations,mediaAssets]=await Promise.all([
       postIds.length?rows(client.from("post_comments").select("id,post_id,author_id,body,created_at").in("post_id",postIds).order("created_at",{ascending:true})):[],
       postIds.length?rows(client.from("post_reactions").select("post_id,user_id").in("post_id",postIds)):[],
       conversationIds.length?rows(client.from("conversation_participants").select("conversation_id,user_id").in("conversation_id",conversationIds)):[],
       conversationIds.length?rows(client.from("conversations").select("id,context,created_by,updated_at").in("id",conversationIds).order("updated_at",{ascending:false})):[],
+      mediaAssetIds.length?rows(client.from("media_assets").select("id,storage_path,media_type").in("id",mediaAssetIds)):[]
     ]);
     const messages=conversationIds.length
       ?await rows(client.from("messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id",conversationIds).order("created_at",{ascending:true}))
@@ -127,6 +129,12 @@
       place:profile.location||"",bio:profile.about||"",tags:[],mutual:0,
       initials:(profile.display_name||"TFN").split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()
     }));
+    const signedMedia=new Map();
+    await Promise.all(mediaAssets.map(async asset=>{
+      const {data,error}=await client.storage.from("tfn-reels").createSignedUrl(asset.storage_path,3600);
+      if(!error&&data?.signedUrl)signedMedia.set(asset.id,{url:data.signedUrl,type:asset.media_type});
+      else if(error)console.warn("TFN clip preview unavailable:",error.message);
+    }));
     const commentMap=new Map();
     for(const comment of comments){
       const list=commentMap.get(comment.post_id)||[];
@@ -142,7 +150,7 @@
       id:post.id,authorId:post.author_id,createdAt:post.created_at,name:personName(post.author_id),role:profileMap.get(post.author_id)?.headline||"TFN member",
       time:relativeTime(post.created_at),text:post.body,tags:[],likes:reactionCount.get(post.id)||0,
       comments:(commentMap.get(post.id)||[]).length,liked:ownReactions.has(post.id),saved:false,
-      visibility:post.visibility
+      visibility:post.visibility,mediaUrl:signedMedia.get(post.media_asset_id)?.url||"",mediaType:signedMedia.get(post.media_asset_id)?.type||""
     }));
     const communityData=communities.map(community=>({
       id:community.id,name:community.name,desc:community.description,topic:community.topic||"Community",
@@ -228,6 +236,29 @@
     const {data,error}=await client.from("posts").insert({author_id:currentUser.id,body:String(body||"").trim(),visibility:"members",status:"published"}).select("id").single();
     if(error)throw error;
     return data;
+  }
+  async function createClip(file,caption=""){
+    if(!client||!currentUser)throw new Error("Sign in to share a clip.");
+    if(!file||!["video/mp4","video/webm","video/quicktime"].includes(file.type))throw new Error("Choose an MP4, WebM or MOV video.");
+    if(file.size>50*1024*1024)throw new Error("Clips must be 50 MB or smaller.");
+    const extension={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"}[file.type];
+    const storagePath=currentUser.id+"/"+crypto.randomUUID()+"."+extension;
+    const {error:uploadError}=await client.storage.from("tfn-reels").upload(storagePath,file,{contentType:file.type,upsert:false});
+    if(uploadError)throw uploadError;
+    let mediaId=null;
+    try{
+      const {data:asset,error:assetError}=await client.from("media_assets").insert({owner_id:currentUser.id,storage_path:storagePath,media_type:"video",visibility:"public"}).select("id").single();
+      if(assetError)throw assetError;
+      mediaId=asset.id;
+      const body=String(caption||"").trim()||"Shared a builder clip.";
+      const {data:post,error:postError}=await client.from("posts").insert({author_id:currentUser.id,body,visibility:"members",status:"published",media_asset_id:mediaId}).select("id").single();
+      if(postError)throw postError;
+      return post;
+    }catch(error){
+      if(mediaId)await client.from("media_assets").delete().eq("id",mediaId);
+      await client.storage.from("tfn-reels").remove([storagePath]);
+      throw error;
+    }
   }
   async function createComment(postId,body){
     if(!client||!currentUser)throw new Error("Sign in to comment.");
@@ -585,7 +616,7 @@
   window.TFNBackend=Object.freeze({
     isConfigured:()=>configured,isAuthenticated:()=>Boolean(currentUser),isLive:()=>Boolean(client&&currentUser),getClient:()=>client,
     getAllowedRoles:allowedRoles,canUseRole,openAuthDialog:openAuth,saveProfile,refreshWorkspace,
-    createPost,createComment,togglePostReaction,toggleFollow,createConnectionRequest,respondConnectionRequest,
+    createPost,createClip,createComment,togglePostReaction,toggleFollow,createConnectionRequest,respondConnectionRequest,
     toggleCommunityMembership,registerEvent,cancelEvent,applyOpportunity,startConversation,sendMessage,
     createEvent,createOpportunity,createCommunity,createStartupListing,reviewStartupListing,submitRoleApplication,reviewRoleApplication,
     saveDatingProfile,expressDatingInterest,createReport,blockMember,markNotificationRead,
