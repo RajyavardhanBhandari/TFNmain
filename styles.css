@@ -342,3 +342,28 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
  .person-card,.community-card,.startup-card,.opportunity-row,.event-row{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
  .person-card:hover,.community-card:hover,.startup-card:hover,.opportunity-row:hover,.event-row:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(31,38,31,.07);border-color:#e4d8ca}
 }
+
+/* Live social trust and moderation surfaces */
+.notification-trigger{position:relative}
+.notification-count{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--orange,#d66b3d);color:#fff;font-size:10px;line-height:17px;font-weight:700;text-align:center;border:2px solid var(--surface,#fff)}
+.notification-list{display:flex;flex-direction:column;gap:7px;max-height:min(54vh,520px);overflow:auto}
+.notification-row{display:flex;align-items:flex-start;gap:12px;width:100%;border:1px solid var(--line,#eee7de);border-radius:13px;background:var(--surface,#fff);padding:13px;text-align:left;color:inherit;cursor:pointer;transition:background .16s ease,border-color .16s ease}
+.notification-row:hover{background:var(--surface-soft,#faf7f2);border-color:var(--line-strong,#dfd4c7)}
+.notification-row.unread{background:#fbf6ef;border-color:#ead7c2}
+.notification-mark{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#f2e6d8;color:#9b5c31;font-size:24px;line-height:1}
+.notification-row>span:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.notification-row b{font-size:13px}
+.notification-row small,.notification-row time{font-size:11px;color:var(--muted,#7a7c76);line-height:1.45}
+.notification-footer{display:flex;justify-content:flex-end;padding-top:10px}
+.moderation-row{align-items:flex-start;gap:14px}
+.moderation-row>div:first-of-type{flex:1;min-width:160px}
+.moderation-row>div:first-of-type small{display:block;overflow-wrap:anywhere;line-height:1.5;margin-top:3px}
+.moderation-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.admin-queue+.admin-queue{margin-top:18px}
+@media(max-width:700px){
+ .notification-list{max-height:60vh}
+ .moderation-row{display:grid;grid-template-columns:26px minmax(0,1fr)}
+ .moderation-row>.chip,.moderation-row>.moderation-actions{grid-column:2}
+ .moderation-actions{justify-content:flex-start}
+ .moderation-actions .btn{min-height:36px}
+}
