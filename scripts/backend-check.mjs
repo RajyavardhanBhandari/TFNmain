@@ -22,8 +22,8 @@ assert.match(schema, /private\.express_dating_interest/);
 assert.match(schema, /private\.validate_e_cell_role_application/);
 assert.match(schema, /startup_listings_status_audit|startup_listing_status_audit/);
 assert.match(schema, /notification_preferences/);
-assert.match(schema, /startup_listings_owner_update/);
-assert.match(schema, /startup_listings_admin_update/);
+assert.match(schema, /startup_listings_update/);
+
 assert.match(schema, /public\.review_report/);
 assert.match(schema, /private\.notify_new_message/);
 assert.match(backend, /saveDatingProfile/);
