@@ -391,11 +391,29 @@ returns boolean language sql stable security definer set search_path=''
 as $$ select exists(select 1 from public.dating_profiles dp where dp.user_id=p_user_id and dp.discoverable=true); $$;
 create or replace function private.set_updated_at()
 returns trigger language plpgsql set search_path=''
-as $ begin new.updated_at=now(); return new; end; $;
+as $$ begin new.updated_at=now(); return new; end; $$;
 
+create or replace function private.audit_review_state_change()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare
+  v_column text := tg_argv[0];
+  v_old_status text;
+  v_new_status text;
+begin
+  v_old_status := to_jsonb(old)->>v_column;
+  v_new_status := to_jsonb(new)->>v_column;
+  if v_old_status is distinct from v_new_status then
+    if not private.is_admin() then raise exception 'Only TFN administrators may change review status'; end if;
+    insert into public.audit_events(actor_id,event_type,entity_type,entity_id,details)
+    values ((select auth.uid()),'review_state_changed','review_state',new.id,jsonb_build_object('table',tg_table_name,'field',v_column,'from',v_old_status,'to',v_new_status));
+  end if;
+  return new;
+end;
+$$;
 create or replace function private.add_org_creator_as_owner()
 returns trigger language plpgsql security definer set search_path=''
-as $
+as $$
 begin
   if (select auth.uid()) is null or new.created_by <> (select auth.uid()) then
     raise exception 'Organization creator must be the authenticated member';
@@ -405,7 +423,7 @@ begin
   on conflict (organization_id,user_id) do nothing;
   return new;
 end;
-$;
+$$;
 
 create or replace function private.handle_new_auth_user()
 returns trigger language plpgsql security definer set search_path=''
@@ -586,6 +604,10 @@ drop trigger if exists on_auth_user_created_tfn_main on auth.users;
 create trigger on_auth_user_created_tfn_main after insert on auth.users for each row execute function private.handle_new_auth_user();
 
 create trigger organizations_add_creator_owner after insert on public.organizations for each row execute function private.add_org_creator_as_owner();
+create trigger organizations_review_state_audit before update on public.organizations for each row execute function private.audit_review_state_change('verification_status');
+create trigger communities_review_state_audit before update on public.communities for each row execute function private.audit_review_state_change('status');
+create trigger events_review_state_audit before update on public.events for each row execute function private.audit_review_state_change('status');
+create trigger opportunities_review_state_audit before update on public.opportunities for each row execute function private.audit_review_state_change('status');
 create trigger profiles_updated_at before update on public.profiles for each row execute function private.set_updated_at();
 create trigger organizations_updated_at before update on public.organizations for each row execute function private.set_updated_at();
 create trigger posts_updated_at before update on public.posts for each row execute function private.set_updated_at();
@@ -633,7 +655,8 @@ alter table public.feature_flags enable row level security;
 revoke all on all tables in schema public from anon,authenticated;
 grant select on public.role_types to authenticated;
 grant select,update on public.profiles to authenticated;
-grant select,insert,update on public.organizations to authenticated;
+grant select,insert on public.organizations to authenticated;
+grant update(name,slug,organization_type,website,description,visibility,verification_evidence) on public.organizations to authenticated;
 grant select on public.organization_memberships to authenticated;
 grant select,insert on public.role_applications to authenticated;
 grant select on public.role_assignments to authenticated;
