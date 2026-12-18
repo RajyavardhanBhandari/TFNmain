@@ -422,3 +422,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media(max-width:1100px){.page-content{padding:30px 24px 70px}.motion-section{padding:19px}.motion-track{grid-auto-columns:minmax(180px,34%)}}
 @media(max-width:680px){.page-content{padding:18px 13px 88px}.page-heading h1{font-size:27px}.role-hero{min-height:190px}.role-hero h2{font-size:25px}.motion-section{margin:20px -2px 24px;padding:15px;border-radius:18px}.motion-heading{align-items:flex-start;flex-direction:column}.motion-heading h2{font-size:23px}.motion-heading p{font-size:11px}.motion-upload{align-self:flex-start}.motion-track{grid-auto-columns:minmax(69vw,1fr)}.motion-card,.motion-add-card{height:315px}.post-copy{font-size:12px}.panel{border-radius:13px}}
 @media(prefers-reduced-motion:reduce){.motion-card img{animation:none}.motion-card img,.motion-add-card{transition:none}}
+
+/* Shared short-form video in story cards and the feed */
+.post-video{display:block;width:100%;max-height:560px;object-fit:contain;background:#171715;border-radius:12px;margin:12px 0}
+.motion-card-local video,.motion-card-member video{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.motion-card-local video{position:absolute;inset:0}
+@media(max-width:700px){.post-video{max-height:72vh}}
