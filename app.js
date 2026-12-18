@@ -9,6 +9,7 @@ const roles={
  "Professional / Service Provider":{short:"Professional",initials:"PR",theme:"blue",tagline:"Make your expertise discoverable. Find meaningful work.",nav:[["home","Professional overview","⌂"],["profile","Professional profile","◉"],["services","My services","◇"],["leads","Enquiries & leads","↗"],["discover","Discover ecosystem","⌕"],["opportunities","Jobs & projects","✳"],["events","Events","▦"],["messages","Messages","✉"]]},
  "TFN Admin":{short:"Admin",initials:"AD",theme:"dark",tagline:"Protect trust, quality and the health of the ecosystem.",nav:[["home","Admin overview","⌂"],["approvals","Role approvals","✓"],["moderation","Moderation queue","⚑"],["people","Members","♧"],["organizations","Organizations","◇"],["events","Events oversight","▦"],["analytics","Platform analytics","▥"],["settings","Platform settings","⚙"]]}
 };
+let liveStartups=[];
 let people=[
  {id:"p1",name:"Maya Kapoor",role:"Partner · Northstar Ventures",kind:"Investor",place:"Mumbai",bio:"Backing ambitious founders across fintech, consumer and climate.",tags:["Early-stage","Fintech","Climate"],mutual:12,initials:"MK"},
  {id:"p2",name:"Aarav Mehta",role:"Founder · OrbitPay",kind:"Founder",place:"Bengaluru",bio:"Building simple financial infrastructure for India's small businesses.",tags:["B2B SaaS","Fintech","Payments"],mutual:8,initials:"AM"},
@@ -182,7 +183,17 @@ function renderMatch(){
   '<div class="privacy-callout panel"><b>Separate contexts. Mutual consent.</b><p>Dating discovery is opt-in. Interest is private until mutual. A match does not create a professional connection, and Dating messages stay in the Dating inbox.</p></div>';
 }
 
-function renderLaunchpad(){return `${heading("TFN LAUNCHPAD","Ideas deserve a place to be discovered.","Explore startups and products built by founders across the ecosystem.",btn("+ Submit startup","submit-startup"))}<section class="launch-hero panel"><div><span class="eyebrow">BUILT BY THE ECOSYSTEM</span><h2>From first idea<br>to real-world impact.</h2><p>A living showcase of startups, products and ambitious teams.</p></div><div class="launch-seal">BUILD<br><strong>01</strong></div></section><div class="startup-grid">${startups.map(s=>`<article class="startup-card panel"><div class="startup-top"><span class="startup-mark ${s.tone}">${s.mark}</span><button class="bookmark" data-action="save" data-id="${s.id}">${state.saved.includes(s.id)?"▣":"♧"}</button></div><span class="eyebrow">${esc(s.category)}</span><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p><div class="tag-row">${s.tags.map(chip).join("")}</div><div class="startup-bottom"><span>${esc(s.stage)} · ${esc(s.location)}</span><button class="text-link" data-action="startup-detail" data-id="${s.id}">View startup →</button></div></article>`).join("")}</div>`;}
+function renderLaunchpad(){
+ const listings=allStartups();
+ const cards=listings.map(item=>{
+  const status=item.status==='pending_review'?'Pending review':(item.status||'Published');
+  return '<article class="startup-card panel"><div class="startup-top"><span class="startup-mark '+esc(item.tone||'apricot')+'">'+esc(item.mark||ini(item.name))+'</span>'+statusChip(status)+'</div><span class="eyebrow">'+esc(item.category||item.listingType||'Startup')+'</span><h3>'+esc(item.name)+'</h3><p>'+esc(item.description)+'</p><div class="tag-row">'+(item.tags||[]).map(chip).join('')+'</div><div class="startup-bottom"><span>'+esc(item.stage||'Stage not specified')+' · '+esc(item.location||'Location not specified')+'</span><button class="text-link" data-action="startup-detail" data-id="'+esc(item.id)+'">View listing →</button></div></article>';
+ }).join('');
+ return heading('TFN LAUNCHPAD','Ideas deserve a place to be discovered.','Explore startups and products built by founders across the ecosystem.',btn('+ Submit startup','submit-startup'))+
+  '<section class="launch-hero panel"><div><span class="eyebrow">BUILT BY THE ECOSYSTEM</span><h2>From first idea<br>to real-world impact.</h2><p>A living showcase of startups, products and ambitious teams.</p></div><div class="launch-seal">BUILD<br><strong>01</strong></div></section>'+
+  (state.liveMode?'<p class="small-note">Published listings are visible to TFN members. Your own submissions remain visible as pending review until approved.</p>':'')+
+  '<div class="startup-grid">'+(cards||'<div class="empty-state panel"><h3>No startup listings yet.</h3><p>Be among the first to add a startup or product to Launchpad.</p></div>')+'</div>';
+}
 function renderCommunities(){return `${heading("TFN COMMUNITIES","Find your people.","Focused spaces for candid conversations, shared learning and peer support.",btn("+ Propose a community","create-community"))}<section class="community-hero panel"><span class="eyebrow">GROW TOGETHER</span><h2>Progress is a team sport.</h2><p>Join spaces built around the journeys and questions that bring us together.</p><label class="community-search">⌕ <input id="community-search" placeholder="Search communities…"></label></section><div class="community-grid">${communities.map(c=>`<article class="community-card panel"><div class="community-art ${c.tone}"><span>${c.art}</span></div><div class="community-body">${chip(c.topic)}<h3>${esc(c.name)}</h3><small>${c.members} members</small><p>${esc(c.desc)}</p><div class="community-footer"><button class="btn ${state.joined.includes(c.id)?"btn-outline":"btn-primary"} full" data-action="join-community" data-id="${c.id}">${state.joined.includes(c.id)?"✓ Joined":"Join community →"}</button></div></div></article>`).join("")}</div>`;}
 function renderEvents(){const list=events.filter(e=>state.filters.event==="All"||e.type===state.filters.event);return `${heading("TFN EVENTS","Meet beyond the screen.","Discover founder meetups, investor sessions, workshops and ecosystem gatherings.",btn("+ Host an event","host-event"))}<section class="events-hero panel"><div><span class="eyebrow">SHOW UP. CONNECT. BUILD.</span><h2>Make room for<br>the right conversations.</h2><p>Find your next room, mentor or collaborator.</p></div><div class="events-date">2027<br><strong>TOGETHER</strong></div></section><div class="filter-toolbar"><div class="filter-pills">${["All","Online","In person","Hybrid"].map(f=>`<button class="${state.filters.event===f?"active":""}" data-action="event-filter" data-filter="${f}">${f}</button>`).join("")}</div>${chip("Calendar integrated")}</div><div class="event-list">${list.map(e=>`<article class="event-row panel"><div class="event-date"><b>${e.day}</b><span>${e.month}</span></div><div class="event-info"><span class="eyebrow">${esc(e.tag)}</span><h3>${esc(e.title)}</h3><p>${esc(e.type)} · ${esc(e.location)} · ${esc(e.time)}</p><small>Hosted by ${esc(e.host)} · ${e.attendees} / ${e.capacity} attending</small></div><div class="event-actions">${chip(state.rsvps.includes(e.id)?"Registered":e.price,"green")}<button class="btn ${state.rsvps.includes(e.id)?"btn-outline":"btn-primary"}" data-action="event-rsvp" data-id="${e.id}">${state.rsvps.includes(e.id)?"✓ Going":"Reserve spot"}</button><button class="text-link" data-action="event-detail" data-id="${e.id}">Details →</button></div></article>`).join("")}</div><div class="privacy-callout panel"><b>Attendance is yours to control.</b><p>Hosts see the registration data needed to run an event. Attendee visibility is controlled by each member. Check-in does not automatically create connections or expose hidden attendance.</p></div>`;}
 function renderOpportunities(){return `${heading("TFN OPPORTUNITIES","The next move could be here.","Find jobs, capital, programs and collaborations across the ecosystem.",btn("+ Post opportunity","post-opportunity"))}<div class="opportunity-intro"><h2>Opportunity meets preparation.</h2><p>Relevant paths for founders, talent, investors and ecosystem builders.</p></div><div class="filter-toolbar"><div class="filter-pills">${["All","Hiring","Funding","Program","Collaboration"].map(f=>`<button class="${state.filters.opportunity===f?"active":""}" data-action="opportunity-filter" data-filter="${f}">${f}</button>`).join("")}</div><span class="muted-copy">Curated opportunities · Role-aware visibility</span></div><div class="opportunity-list">${opportunities.filter(o=>state.filters.opportunity==="All"||o.kind===state.filters.opportunity).map(o=>`<article class="opportunity-row panel"><div class="opp-icon">${o.kind==="Funding"?"₹":o.kind==="Hiring"?"↗":o.kind==="Program"?"✦":"◎"}</div><div class="opp-body"><div class="eyebrow">${esc(o.kind)} · ${esc(o.posted)}</div><h3>${esc(o.title)}</h3><b>${esc(o.org)}</b><p>${esc(o.desc)}</p><div class="tag-row">${o.tags.map(chip).join("")}${chip("⌖ "+o.location)}</div></div><div class="opp-actions"><button class="bookmark" data-action="save" data-id="${o.id}">♧</button><button class="btn btn-primary" data-action="apply" data-id="${o.id}">${state.applied.includes(o.id)?"Applied ✓":"View & apply →"}</button></div></article>`).join("")}</div>`;}
@@ -291,8 +302,8 @@ document.addEventListener("click",e=>{
  if(a==="host-event"){modal("Host an event",`<label class="field-label">Event name<input name="title" required></label><label class="field-label">Format<select name="format"><option>Online</option><option>In person</option><option>Hybrid</option></select></label><label class="field-label">Date<input name="date" type="date" required></label><label class="field-label">Capacity<input name="capacity" type="number" min="1" value="100"></label><label class="field-label">Description<textarea name="description" rows="3"></textarea></label>`,"Save event draft","event-form");return;}
  if(a==="post-opportunity"){modal("Create an opportunity",`<label class="field-label">Opportunity title<input name="title" required></label><label class="field-label">Type<select name="kind"><option>Hiring</option><option>Funding</option><option>Program</option><option>Collaboration</option></select></label><label class="field-label">Description<textarea name="description" rows="4" required></textarea></label><label class="field-label">Location<input name="location"></label>`,"Save draft","opportunity-form");return;}
  if(a==="create-community"){modal("Propose a community",`<label class="field-label">Community name<input name="name" required></label><label class="field-label">Purpose<textarea name="description" rows="4" required></textarea></label><label class="field-label">Topic<input name="topic"></label>`,"Submit proposal","community-form");return;}
- if(a==="submit-startup"){modal("Submit to Launchpad",`<label class="field-label">Listing type<select name="kind"><option>Startup</option><option>Product</option></select></label><label class="field-label">Name<input name="name" required></label><label class="field-label">Description<textarea name="description" rows="4" required></textarea></label>`,"Save draft","listing-form");return;}
- if(a==="startup-detail"){const s=startups.find(x=>x.id===id);if(s)modal(esc(s.name),`<p>${esc(s.category)} · ${esc(s.stage)} · ${esc(s.location)}</p><p>${esc(s.description)}</p><p>Founder: ${esc(s.founder)}</p>`,"Close","startup-detail-form");return;}
+ if(a==="submit-startup"){modal("Submit to Launchpad",'<p class="muted-copy">Listings are reviewed before they appear publicly on TFN.</p><label class="field-label">Listing type<select name="kind"><option>Startup</option><option>Product</option></select></label><label class="field-label">Name<input name="name" required minlength="2" maxlength="120"></label><label class="field-label">Description<textarea name="description" rows="4" required minlength="10" maxlength="3000"></textarea></label><label class="field-label">Category / sector<input name="category" maxlength="120" placeholder="Fintech, ClimateTech, SaaS…"></label><label class="field-label">Stage<input name="stage" maxlength="60" placeholder="Idea, MVP, Pre-seed, Seed…"></label><label class="field-label">Location<input name="location" maxlength="120"></label><label class="field-label">Website<input name="website" type="url" maxlength="300" placeholder="https://"></label>',"Submit for review","listing-form");return;}
+if(a==="startup-detail"){const item=allStartups().find(x=>x.id===id);if(item)modal(esc(item.name),'<p>'+esc(item.category||item.listingType||'Startup')+' · '+esc(item.stage||'Stage not specified')+' · '+esc(item.location||'Location not specified')+'</p><p>'+esc(item.description)+'</p>'+(item.website?'<p><a href="'+esc(item.website)+'" target="_blank" rel="noopener noreferrer">Visit website ↗</a></p>':'')+'<p>Founder: '+esc(item.founder||'TFN member')+'</p><p>Status: '+esc(item.status||'Published')+'</p>',"Close","startup-detail-form");return;}
  if(a==="settings-tab"){document.querySelectorAll(".settings-nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===el.dataset.tab));document.querySelector("#settings-content").innerHTML=renderSettingsTab(el.dataset.tab);return;}
  if(a==="feed-tab"){state.feedTab=el.dataset.tab||"for-you";render();return;}
  if(a==="discover-filter"){state.filters.discover=el.dataset.filter;save();render();return;}
@@ -379,6 +390,7 @@ document.addEventListener("submit",e=>{
  if(f.id==="runway-form"){e.preventDefault();const d=new FormData(f);state.tools.cash=Number(d.get("cash"))||0;state.tools.burn=Number(d.get("burn"))||0;state.tools.team=Number(d.get("team"))||0;save();render();return;}
  if(f.id==="dilution-form"){e.preventDefault();const d=new FormData(f),pre=Number(d.get("pre")),inv=Number(d.get("investment")),pct=pre>0&&inv>=0?inv/(pre+inv)*100:0;document.querySelector("#dilution-result").innerHTML=`<strong>${pct.toFixed(1)}%</strong><span>indicative investor ownership</span>`;return;}
  if(f.id==="startup-form"){e.preventDefault();const d=new FormData(f);state.profile.company=String(d.get("company")||state.profile.company);state.profile.website=String(d.get("website")||"");save();closeModal();render();return;}
+ if(f.id==="listing-form"&&state.liveMode){e.preventDefault();e.stopImmediatePropagation();const d=new FormData(f),payload={kind:String(d.get("kind")||"Startup"),name:String(d.get("name")||""),description:String(d.get("description")||""),category:String(d.get("category")||""),stage:String(d.get("stage")||""),location:String(d.get("location")||""),website:String(d.get("website")||"")};void performLiveAction(()=>window.TFNBackend.createStartupListing(payload),"Your Launchpad listing is submitted for review.",{close:true,refresh:true});return;}
  if(["listing-form","generic-modal-form"].includes(f.id)){e.preventDefault();closeModal();toast("Draft captured in this browser preview.");return;}
 });
 document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();document.querySelector(".search-bar input")?.focus();}if(e.key==="Escape")closeModal();});
@@ -404,7 +416,7 @@ function mayMessagePerson(person){
 function allEvents(){return [...events,...(state.customEvents||[])];}
 function allOpportunities(){return [...opportunities,...(state.customOpportunities||[])];}
 function allCommunities(){return [...communities,...(state.customCommunities||[])];}
-function allStartups(){return [...startups,...(state.customStartups||[])];}
+function allStartups(){return state.liveMode?liveStartups:[...startups,...(state.customStartups||[])];}
 function escapeKind(kind){return String(kind||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
 function roleCanManageEvents(){return ["Founder","Investor / VC","Incubator","E-Cell","Organization","TFN Admin"].includes(state.activeRole);}
 function roleCanPostOpportunity(){return ["Founder","Investor / VC","Incubator","E-Cell","Organization","Professional / Service Provider","TFN Admin"].includes(state.activeRole);}
@@ -774,7 +786,7 @@ document.addEventListener("click",function(e){
  }
  if(a==="block-conversation"){
   const chat=state.conversations.find(x=>x.id===id);if(!chat)return;
-  if(state.liveMode&&chat.peerId){void performLiveAction(()=>window.TFNBackend.blockMember(chat.peerId),"Member blocked. They will no longer appear in your discovery.",{close:true,refresh:true});state.blockedMemberIds=state.blockedMemberIds||[];if(!state.blockedMemberIds.includes(chat.peerId))state.blockedMemberIds.push(chat.peerId);state.conversations=state.conversations.filter(c=>c.id!==id);render();return;}
+  if(state.liveMode&&chat.peerId){void (async()=>{try{await window.TFNBackend.blockMember(chat.peerId);await window.TFNBackend.refreshWorkspace();state.conversations=state.conversations.filter(c=>c.id!==id);closeModal();render();toast("Member blocked. They will no longer appear in discovery.");}catch(error){toast(error?.message||"Could not block this member.");}})();return;}
   state.blockedMembers=state.blockedMembers||[];if(!state.blockedMembers.includes(chat.name))state.blockedMembers.push(chat.name);
   addAudit("member_blocked_demo",chat.name);save();closeModal();render();toast("Member blocked in this local preview.");return;
  }
@@ -831,7 +843,7 @@ window.TFN_APP = Object.freeze({
   state.matchMode = "professional";
   if(authenticated){
    state.liveMode=true;
-   people=[];communities=[];events=[];opportunities=[];
+   people=[];liveStartups=[];communities=[];events=[];opportunities=[];
    state.posts=[];state.postComments={};state.connections=[];state.follows=[];state.joined=[];state.rsvps=[];
    state.eventWaitlists=[];state.applied=[];state.applicationSubmissions=[];state.conversations=[];state.activeChat="";
    state.incomingRequests=[];state.outgoingRequests=[];state.customEvents=[];state.customOpportunities=[];state.customCommunities=[];state.customStartups=[];
@@ -840,6 +852,7 @@ window.TFN_APP = Object.freeze({
  },
  applyLiveData(data) {
   people=Array.isArray(data.people)?data.people:[];
+  liveStartups=Array.isArray(data.startupListings)?data.startupListings:[];
   communities=Array.isArray(data.communities)?data.communities:[];
   events=Array.isArray(data.events)?data.events:[];
   opportunities=Array.isArray(data.opportunities)?data.opportunities:[];
@@ -877,12 +890,12 @@ window.TFN_APP = Object.freeze({
   state.posts=[];state.postComments={};state.connections=[];state.follows=[];state.joined=[];state.rsvps=[];
   state.eventWaitlists=[];state.applied=[];state.applicationSubmissions=[];state.conversations=[];
   state.incomingRequests=[];state.outgoingRequests=[];state.roleRequests=[];state.verifiedOrganizations=[];state.customEvents=[];state.customOpportunities=[];state.customCommunities=[];state.customStartups=[];state.notifications=[];state.blockedMemberIds=[];state.datingProfile=null;state.datingEnabled=false;state.datingCandidates=[];state.datingMatches=[];state.moderationReports=[];
-  people=[];communities=[];events=[];opportunities=[];
+  people=[];liveStartups=[];communities=[];events=[];opportunities=[];
   render();
  },
  resetPreview() {
   state=structuredClone(defaults);
-  people=demoPeople.slice();communities=demoCommunities.slice();events=demoEvents.slice();opportunities=demoOpportunities.slice();
+  people=demoPeople.slice();liveStartups=[];communities=demoCommunities.slice();events=demoEvents.slice();opportunities=demoOpportunities.slice();
   render();
  },
  setRole(role) {
