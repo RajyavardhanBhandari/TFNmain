@@ -26,6 +26,11 @@ assert.match(schema, /startup_listings_update/);
 
 assert.match(schema, /public\.review_report/);
 assert.match(schema, /private\.notify_new_message/);
+assert.match(schema, /private\.notification_preference_enabled/);
+assert.match(schema, /event_registration_notifications/);
+assert.match(schema, /event_waitlist_notifications/);
+assert.match(schema, /opportunity_application_notifications/);
+assert.match(schema, /community_membership_notifications/);
 assert.match(backend, /saveDatingProfile/);
 assert.match(backend, /expressDatingInterest/);
 assert.match(backend, /markAllNotificationsRead/);
