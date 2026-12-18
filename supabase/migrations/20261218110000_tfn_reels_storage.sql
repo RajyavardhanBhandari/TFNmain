@@ -32,7 +32,19 @@ using (
       from public.media_assets media
       join public.posts post on post.media_asset_id = media.id
       where media.storage_path = storage.objects.name
-        and post.status = 'published'
+        and (
+          post.author_id = (select auth.uid())
+          or (select private.is_admin())
+          or (
+            post.status = 'published'
+            and not (select private.is_blocked(post.author_id))
+            and (
+              post.visibility in ('public', 'members')
+              or (post.visibility = 'connections' and (select private.is_connected(post.author_id)))
+              or (post.visibility = 'role' and post.required_role_key is not null and (select private.has_role(post.required_role_key)))
+            )
+          )
+        )
     )
   )
 );
