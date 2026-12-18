@@ -1,46 +1,54 @@
 # TFN Main — UI Design System
 
-## Direction
+## Brand direction
 
-Premium, calm, human and builder-first. The interface should feel like one connected ecosystem, not a collection of unrelated products.
+TFN should feel like a premium, calm, human and builder-first ecosystem: editorial confidence without looking like a bank, enterprise CRM or generic social network.
+
+### Logo rules
+
+- Use the TFN serif wordmark with the orange-to-golden underline.
+- The underline terminates in a small circular dot whose diameter matches the line thickness.
+- Keep the letter-spaced **THE FOUNDER NATION** tagline below the line.
+- Use the white wordmark/tagline version on dark brand surfaces.
+- Use the SVG assets in the assets directory. Do not recreate the mark with emoji, text-only approximations or arbitrary symbols.
 
 ## Visual foundations
 
-- Warm neutral canvas with white surfaces.
-- TFN orange and golden accents for primary actions and highlights.
-- Forest / charcoal surfaces for hero sections and deep-focus areas.
-- Serif display typography for editorial headings; highly legible sans-serif for interface copy.
-- Restrained shadows, thin borders and medium corner radii.
-- Avoid attention-grabbing badges for every metadata item; use status indicators only when they communicate real state.
+- Warm neutral canvas (#F6F6F2), white cards, dark forest/charcoal feature surfaces.
+- Orange is for primary actions and moments of emphasis; gold is a supporting accent, not a second primary color.
+- Role workspaces may use muted supporting tints, but the TFN base interface remains consistent.
+- Display headings use an editorial serif; interface copy uses DM Sans with system fallbacks.
+- Use readable body type, restrained shadows, clear border contrast and 12–16px radii.
+- Avoid attention-grabbing badges for ordinary metadata. Reserve status colors for meaningful workflow states.
 
 ## Layout
 
-- Desktop: workspace navigation, centered content column and contextual right rail.
-- Tablet: compact workspace navigation, content-first layout.
-- Mobile: dedicated bottom navigation, mobile workspace switcher and single-column cards.
-- Consistent page heading, eyebrow, description and primary action placement.
-- Reusable cards, metric tiles, people cards, opportunity rows, event rows, profile sections, forms, modals and empty states.
+- Desktop: role navigation, centered content column and contextual right rail.
+- Tablet: content-first layout with mobile navigation replacing the left rail before the viewport becomes cramped.
+- Mobile: compact branded top bar, comfortable one-column content, 44px minimum action targets and fixed bottom navigation with safe-area support.
+- Keep headings and primary actions in a consistent position.
+- Use reusable cards, opportunity rows, event rows, profile sections, dialogs, forms and empty states.
 
 ## Interaction patterns
 
-- Search is available from the global top bar.
-- Workspace switcher exposes role-specific navigation; production workspaces must reflect approved roles only.
-- Shared common actions use consistent patterns and terminology.
-- Forms provide labels and visible focus states.
-- Modals support escape-to-close and a clear cancel / submit choice.
+- Global search is available from the top bar; Cmd/Ctrl + K focuses it.
+- Workspace switcher exposes only roles assigned to the authenticated account. Switching a workspace never grants a role.
+- Follow, connect and message remain distinct actions. The UI must not display Connect where the role model disallows it.
+- Dating is opt-in and separate from professional/social inbox contexts. Context transfers require mutual consent.
+- Event co-attendance never auto-creates a connection.
+- Forms have clear labels, required states, feedback and cancel/submit actions.
+- Dialogs support Escape-to-close and a clear dismissal action.
 - Toast messages use an accessible live status region.
-- Mobile navigation exposes Home, Discover, Connect, Inbox and Profile, with the menu opening the workspace switcher.
 
 ## Accessibility and responsive requirements
 
-- Semantic headings and landmarks.
-- Keyboard focus indicators.
-- Accessible names for icon-only controls.
-- Text contrast appropriate for body copy and metadata.
-- Reduced-motion preference respected.
+- Semantic headings, landmarks, descriptive page titles and a skip-to-content link.
+- Visible keyboard focus, accessible names on icon controls and current-page indication in navigation where practical.
+- Strong contrast for body copy and metadata; do not rely on color alone for status.
+- Respect reduced-motion preferences.
 - No horizontal overflow at narrow viewport widths.
-- Form controls have explicit labels and keyboard-operable interaction.
+- Use explicit labels and keyboard-operable interaction for every form control.
 
 ## Product integrity
 
-The current UI is a browser-local preview. Demo actions must not be represented as real user or organization actions. Authentication, role authorization, private member data and moderation must never be simulated as security controls in a production environment.
+The app may show clearly labelled sample data in preview mode. Sample metrics, people, events and messages must never be represented as live platform activity. Authentication, role authorization, private member data and moderation must never be simulated as production security controls.

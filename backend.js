@@ -28,10 +28,10 @@
     if(!configured){status("BACKEND NOT CONFIGURED · PREVIEW ONLY","warning");return;}
     const mount=root();
     if(currentUser){
-      mount.innerHTML='<div class="tfn-auth-backdrop" data-tfn-dismiss><section class="tfn-auth-card" role="dialog" aria-modal="true"><button class="tfn-auth-close" type="button" data-tfn-dismiss aria-label="Close">×</button><span class="eyebrow">YOUR TFN ACCOUNT</span><h2>You’re signed in.</h2><p class="tfn-auth-copy">'+esc(currentUser.email||"Authenticated member")+'</p><p class="tfn-auth-copy">Identity and approved roles are connected. Social, events, messages and other content surfaces remain in preview until their APIs are enabled.</p><div class="tfn-auth-actions"><button type="button" class="btn btn-outline" data-tfn-dismiss>Close</button><button type="button" class="btn btn-primary" data-tfn-signout>Sign out</button></div></section></div>';
+      mount.innerHTML='<div class="tfn-auth-backdrop" data-tfn-dismiss><section class="tfn-auth-card" role="dialog" aria-modal="true"><button class="tfn-auth-close" type="button" data-tfn-dismiss aria-label="Close">×</button><img class="auth-brand" src="./assets/tfn-logo.svg" alt="The Founder Nation"><span class="eyebrow">YOUR TFN ACCOUNT</span><h2>You’re signed in.</h2><p class="tfn-auth-copy">'+esc(currentUser.email||"Authenticated member")+'</p><p class="tfn-auth-copy">Identity and approved roles are connected. Social, events, messages and other content surfaces remain in preview until their APIs are enabled.</p><div class="tfn-auth-actions"><button type="button" class="btn btn-outline" data-tfn-dismiss>Close</button><button type="button" class="btn btn-primary" data-tfn-signout>Sign out</button></div></section></div>';
       return;
     }
-    mount.innerHTML='<div class="tfn-auth-backdrop" data-tfn-dismiss><section class="tfn-auth-card" role="dialog" aria-modal="true" aria-labelledby="tfn-auth-title"><button class="tfn-auth-close" type="button" data-tfn-dismiss aria-label="Close">×</button><span class="eyebrow">THE FOUNDER NATION</span><h2 id="tfn-auth-title">Get into your TFN account.</h2><p class="tfn-auth-copy">Enter your email. We’ll send a secure sign-in link. New members receive the open Startup Enthusiast role by default.</p><form id="tfn-auth-form"><label class="field-label">Email address<input type="email" name="email" required autocomplete="email" placeholder="you@company.com"></label><p class="tfn-auth-feedback" id="tfn-auth-feedback" aria-live="polite"></p><button class="btn btn-primary full" type="submit" '+(busy?"disabled":"")+'>Send secure sign-in link →</button></form><p class="tfn-auth-footnote">Restricted workspaces remain locked until TFN approves a role application. Other modules are still preview-only.</p></section></div>';
+    mount.innerHTML='<div class="tfn-auth-backdrop" data-tfn-dismiss><section class="tfn-auth-card" role="dialog" aria-modal="true" aria-labelledby="tfn-auth-title"><button class="tfn-auth-close" type="button" data-tfn-dismiss aria-label="Close">×</button><img class="auth-brand" src="./assets/tfn-logo.svg" alt="The Founder Nation"><span class="eyebrow">THE FOUNDER NATION</span><h2 id="tfn-auth-title">Get into your TFN account.</h2><p class="tfn-auth-copy">Enter your email. We’ll send a secure sign-in link. New members receive the open Startup Enthusiast role by default.</p><form id="tfn-auth-form"><label class="field-label">Email address<input type="email" name="email" required autocomplete="email" placeholder="you@company.com"></label><p class="tfn-auth-feedback" id="tfn-auth-feedback" aria-live="polite"></p><button class="btn btn-primary full" type="submit" '+(busy?"disabled":"")+'>Send secure sign-in link →</button></form><p class="tfn-auth-footnote">Restricted workspaces remain locked until TFN approves a role application. Other modules are still preview-only.</p></section></div>';
     mount.querySelector("input")?.focus();
   }
   async function loadAccount(user){
@@ -137,9 +137,21 @@
     }
   },true);
 
+  async function saveProfile(profile){
+    if(!client||!currentUser)throw new Error("Sign in before saving your profile.");
+    const payload={
+      display_name:String(profile.name||"").trim(),headline:String(profile.headline||""),
+      location:String(profile.location||""),about:String(profile.about||""),
+      website:String(profile.website||""),updated_at:new Date().toISOString(),...(profile.company!==undefined?{company:String(profile.company||"")}: {})
+    };
+    const {data,error}=await client.from("profiles").update(payload).eq("user_id",currentUser.id).select("display_name,headline,about,location,company,website").single();
+    if(error)throw error;
+    return data;
+  }
+
   window.TFNBackend=Object.freeze({
     isConfigured:()=>configured,isAuthenticated:()=>Boolean(currentUser),getClient:()=>client,
-    getAllowedRoles:allowedRoles,canUseRole,openAuthDialog:openAuth
+    getAllowedRoles:allowedRoles,canUseRole,openAuthDialog:openAuth,saveProfile
   });
   init().catch(error=>{status("BACKEND INIT FAILED · PREVIEW","warning");console.error("TFN backend initialization:",error.message);});
 })();

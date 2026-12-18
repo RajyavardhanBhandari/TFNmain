@@ -14,6 +14,8 @@ const [html, css, js, readme, roleMatrix, backendPlan] = await Promise.all([
 assert.match(html, /id="app"/, "index.html must include the app mount point");
 assert.match(html, /\.\/styles\.css/, "index.html must load styles.css");
 assert.match(html, /\.\/app\.js/, "index.html must load app.js");
+assert.match(html, /tfn-favicon\.svg/, "index.html must load the TFN favicon");
+assert.match(html, /Skip to main content/, "index.html must include a skip link");
 assert.equal((css.match(/{/g) || []).length, (css.match(/}/g) || []).length, "CSS braces must balance");
 
 const roleLabels = [
@@ -39,6 +41,9 @@ for (const required of [
 
 assert.match(js, /Attendance is yours to control\./);
 assert.match(js, /Separate contexts\. Mutual consent\./);
+assert.match(js, /assets\/tfn-logo\.svg/, "Application must use the TFN master logo asset");
+assert.match(js, /mayConnectTo\(person\)/, "Shared suggestions must respect role connection permissions");
+assert.match(css, /--forest:#263a30/, "TFN brand forest token must be defined");
 assert.match(readme, /dedicated stakeholder workspaces|role-specific workspaces/i);
 assert.match(roleMatrix, /Startup Enthusiast/i);
 assert.match(backendPlan, /server-side/i);
@@ -94,10 +99,12 @@ app.setView("discover");
 const enthusiastDiscover = app.html();
 assert.ok(enthusiastDiscover.includes('data-action="follow-person" data-id="p1"'), "Enthusiast should be able to follow a restricted profile");
 assert.ok(!enthusiastDiscover.includes('data-action="connect" data-id="p1"'), "Enthusiast must not see direct Connect for a restricted profile");
+app.setView("home");
+assert.ok(!app.html().includes('data-action="connect" data-id="p1"'), "Shared home suggestions must also hide Connect for restricted profiles");
 app.setView("messages");
 assert.ok(!app.html().includes("Ananya S."), "Dating inbox must stay hidden when Dating is disabled");
 app.state.datingEnabled = true;
 app.setView("messages");
 assert.ok(app.html().includes("Ananya S."), "Opting in should reveal the Dating inbox context");
 
-console.log("TFN Main UI checks passed: 8 roles, 33 views, role access rendering, Dating inbox visibility.");
+console.log("TFN Main UI checks passed: 8 roles, 33 views, brand assets, connection permissions and Dating inbox visibility.");
