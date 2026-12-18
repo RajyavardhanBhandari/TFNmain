@@ -447,19 +447,34 @@ function renderLaunchpad(){
 }
 function renderApprovals(){
  const requests=state.roleRequests||[];
+ const pending=requests.filter(request=>request.status==="Pending");
  return heading("TFN ADMIN","Role approvals","Review eligibility and verify role applications.")+
- '<section class="panel admin-queue">'+section("Pending requests","Role access is granted only after evidence and administrator review.")+
- (requests.length?requests.map(r=>'<div class="review-row"><span>✓</span><div><b>'+esc(r.role)+' · '+esc(r.name)+'</b><small>'+esc(r.reason)+' · '+esc(r.createdAt)+'</small></div>'+statusChip(r.status)+'<button class="btn btn-outline btn-small" data-action="role-request-detail" data-id="'+esc(r.id)+'">Review</button></div>').join(""):'<div class="empty-state"><h3>No new requests</h3><p>New role requests will appear here after submission.</p></div>')+
- '</section><section class="privacy-callout panel"><b>Security rule</b><p>This local demo can record review decisions, but production role grants must be performed by an authenticated admin through server-authorized logic with an audit trail.</p></section>';
+  '<section class="panel admin-queue">'+section("Pending requests","Approve only when the role and evidence meet TFN requirements.")+
+  (pending.length?pending.map(request=>'<div class="review-row"><span>✓</span><div><b>'+esc(request.role)+' · '+esc(request.name)+'</b><small>'+esc(request.reason)+' · '+esc(request.createdAt)+'</small></div>'+statusChip(request.status)+'<button class="btn btn-outline btn-small" data-action="role-request-detail" data-id="'+esc(request.id)+'">Review</button></div>').join(""):'<div class="empty-state"><h3>No pending role requests</h3><p>New applications will appear here when members request a restricted workspace.</p></div>')+
+  '</section>'+ (state.liveMode?'<p class="small-note">Approvals are saved to TFN Main and audited by the database.</p>':'<section class="privacy-callout panel"><b>Security rule</b><p>This preview does not grant roles. Production approvals are server-authorized and audited.</p></section>');
 }
 function renderAdmin(){
+ if(state.liveMode){
+  const pending=(state.roleRequests||[]).filter(request=>request.status==="Pending").length;
+  const metrics=[
+   ["Pending role requests",String(pending),"awaiting TFN review"],
+   ["Visible member profiles",String(people.length),"within your discovery scope"],
+   ["Published posts",String(state.posts.length),"currently visible"]
+  ];
+  return heading("TFN CONTROL ROOM","Trust is the product.","Review access, protect members and keep the ecosystem healthy.")+
+   '<div class="metric-grid">'+metrics.map(m=>metric(...m)).join("")+'</div>'+
+   '<div class="admin-grid"><section class="panel admin-queue">'+section("Needs your attention","Review access and member-safety signals.")+
+   '<div class="review-row"><span>✓</span><div><b>Role applications</b><small>'+pending+' pending requests</small></div><button class="text-link" data-view="approvals">Review →</button></div>'+
+   '<div class="review-row"><span>✉</span><div><b>Member communications</b><small>Notifications and announcements need their production workflow.</small></div><button class="text-link" data-view="settings">Settings →</button></div></section>'+
+   '<section class="panel widget-card"><span class="eyebrow">PLATFORM PRINCIPLE</span><h3>Least privilege by default.</h3><p>Role approval, organization membership and privileged actions are server-side decisions, never editable profile fields.</p><button class="text-link" data-view="approvals">Open role approvals →</button></section></div>';
+ }
  return heading("TFN CONTROL ROOM","Trust is the product.","Review access, protect members and keep the ecosystem healthy.")+
- '<div class="metric-grid">'+metric("Role requests",String((state.roleRequests||[]).filter(x=>x.status==="Pending").length),"awaiting review")+metric("Content reports","07","moderation queue")+metric("Verified organizations","186","illustrative ecosystem")+'</div>'+
- '<div class="admin-grid"><section class="panel admin-queue">'+section("Needs your attention","Review access and member-safety signals.",'<button class="text-link" data-view="approvals">Role approvals →</button>')+
- '<div class="review-row"><span>✓</span><div><b>Role applications</b><small>'+(state.roleRequests||[]).filter(x=>x.status==="Pending").length+' pending requests</small></div><button class="text-link" data-view="approvals">Review →</button></div>'+
- '<div class="review-row"><span>⚑</span><div><b>Content reports</b><small>Illustrative moderation queue</small></div><button class="text-link" data-view="moderation">Open queue →</button></div>'+
- '<div class="review-row"><span>◇</span><div><b>Organization verification</b><small>Institutional identity checks</small></div><button class="text-link" data-view="organizations">Review →</button></div></section>'+
- '<section class="panel widget-card"><span class="eyebrow">PLATFORM PRINCIPLE</span><h3>Least privilege by default.</h3><p>Role approval, organization membership and privileged actions are server-side decisions, never editable profile fields.</p><button class="text-link" data-view="settings">Review policies →</button></section></div>';
+  '<div class="metric-grid">'+metric("Role requests",String((state.roleRequests||[]).filter(x=>x.status==="Pending").length),"awaiting review")+metric("Content reports","07","moderation queue")+metric("Verified organizations","186","illustrative ecosystem")+'</div>'+
+  '<div class="admin-grid"><section class="panel admin-queue">'+section("Needs your attention","Review access and member-safety signals.",'<button class="text-link" data-view="approvals">Role approvals →</button>')+
+  '<div class="review-row"><span>✓</span><div><b>Role applications</b><small>'+(state.roleRequests||[]).filter(x=>x.status==="Pending").length+' pending requests</small></div><button class="text-link" data-view="approvals">Review →</button></div>'+
+  '<div class="review-row"><span>⚑</span><div><b>Content reports</b><small>Illustrative moderation queue</small></div><button class="text-link" data-view="moderation">Open queue →</button></div>'+
+  '<div class="review-row"><span>◇</span><div><b>Organization verification</b><small>Institutional identity checks</small></div><button class="text-link" data-view="organizations">Review →</button></div></section>'+
+  '<section class="panel widget-card"><span class="eyebrow">PLATFORM PRINCIPLE</span><h3>Least privilege by default.</h3><p>Role approval, organization membership and privileged actions are server-side decisions, never editable profile fields.</p><button class="text-link" data-view="settings">Review policies →</button></section></div>';
 }
 const previousRenderPage=renderPage;
 renderPage=function(){
@@ -593,11 +608,13 @@ document.addEventListener("click",function(e){
  }
  if(a==="role-request-detail"){
   const r=(state.roleRequests||[]).find(x=>x.id===id);if(!r)return;
-  modal("Review role request",'<p><b>'+esc(r.name)+'</b> requested <b>'+esc(r.role)+'</b>.</p><p>'+esc(r.reason)+'</p><p>Status: '+esc(r.status)+'</p><div class="modal-footer"><button type="button" class="btn btn-outline" data-action="reject-role" data-id="'+esc(id)+'">Reject</button><button type="button" class="btn btn-primary" data-action="approve-role" data-id="'+esc(id)+'">Approve in demo</button></div><p class="muted-copy">Demo-only state. Production approvals must be server-authorized and audited.</p>',"Close","role-review-form");return;
+  modal("Review role request",'<p><b>'+esc(r.name)+'</b> requested <b>'+esc(r.role)+'</b>.</p><p>'+esc(r.reason)+'</p><p>Status: '+esc(r.status)+'</p><div class="modal-footer"><button type="button" class="btn btn-outline" data-action="reject-role" data-id="'+esc(id)+'">Reject</button><button type="button" class="btn btn-primary" data-action="approve-role" data-id="'+esc(id)+'">Approve application</button></div>'+(state.liveMode?'<p class="muted-copy">This decision is recorded in TFN Main with an audit event.</p>':'<p class="muted-copy">Preview only. No role is granted in this demo.</p>'),"Close","role-review-form");return;
  }
  if(a==="approve-role"||a==="reject-role"){
   const r=(state.roleRequests||[]).find(x=>x.id===id);if(!r)return;
-  r.status=a==="approve-role"?"Approved":"Rejected";r.reviewedBy=state.profile.name;r.reviewedAt=new Date().toLocaleString();
+  const decision=a==="approve-role"?"approved":"rejected";
+  if(state.liveMode){void performLiveAction(()=>window.TFNBackend.reviewRoleApplication(id,decision),"Role application "+decision+".",{close:true});return;}
+  r.status=decision==="approved"?"Approved":"Rejected";r.reviewedBy=state.profile.name;r.reviewedAt=new Date().toLocaleString();
   addAudit(a,r.role+" for "+r.name);save();closeModal();setView("approvals");toast("Request marked "+r.status.toLowerCase()+" in the local preview.");return;
  }
  if(a==="event-detail"){
@@ -749,6 +766,7 @@ window.TFN_APP = Object.freeze({
   state.activeChat=data.activeChat||"";
   state.inboxTab="all";
   state.customEvents=[];state.customOpportunities=[];state.customCommunities=[];state.customStartups=[];
+  state.roleRequests=data.roleRequests||[];state.verifiedOrganizations=data.verifiedOrganizations||[];
   render();
  },
  clearLiveData() {
@@ -756,7 +774,7 @@ window.TFN_APP = Object.freeze({
   state={...structuredClone(defaults),profile,liveMode:true};
   state.posts=[];state.postComments={};state.connections=[];state.follows=[];state.joined=[];state.rsvps=[];
   state.eventWaitlists=[];state.applied=[];state.applicationSubmissions=[];state.conversations=[];
-  state.incomingRequests=[];state.outgoingRequests=[];state.customEvents=[];state.customOpportunities=[];state.customCommunities=[];state.customStartups=[];
+  state.incomingRequests=[];state.outgoingRequests=[];state.roleRequests=[];state.verifiedOrganizations=[];state.customEvents=[];state.customOpportunities=[];state.customCommunities=[];state.customStartups=[];
   people=[];communities=[];events=[];opportunities=[];
   render();
  },
