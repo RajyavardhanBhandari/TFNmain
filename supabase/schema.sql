@@ -1019,3 +1019,37 @@ revoke all on function private.cancel_event_registration(uuid) from public,anon,
 grant execute on function private.cancel_event_registration(uuid) to authenticated;
 revoke all on function public.cancel_event_registration(uuid) from public,anon;
 grant execute on function public.cancel_event_registration(uuid) to authenticated;
+
+
+-- E-Cell requests must reference a TFN-verified institution. This is enforced
+-- by PostgreSQL even when a client bypasses the browser onboarding form.
+create or replace function private.validate_e_cell_role_application()
+returns trigger
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare v_verification_status text;
+begin
+  if new.role_key='e_cell' then
+    if new.organization_id is null or new.evidence='{}'::jsonb then
+      raise exception 'E-Cell applications require an institution and supporting evidence';
+    end if;
+    select o.verification_status into v_verification_status
+    from public.organizations o
+    where o.id=new.organization_id;
+    if v_verification_status is distinct from 'verified' then
+      raise exception 'E-Cell applications require a TFN-verified institution';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.validate_e_cell_role_application() from public,anon,authenticated;
+
+drop trigger if exists role_applications_validate_e_cell on public.role_applications;
+create trigger role_applications_validate_e_cell
+before insert or update of role_key,organization_id,evidence
+on public.role_applications
+for each row execute function private.validate_e_cell_role_application();
