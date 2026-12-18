@@ -6,7 +6,7 @@
 - Shared shell for identity, search, profile entry point, notifications, events, communities and messages.
 - Browser-local preview workflows covering the main product journeys.
 - Mobile- and tablet-responsive layout with a refreshed type scale, spacing system, stronger card hierarchy, and accessible minimum action sizes.
-- TFN master SVG wordmark and white variant, matching terminal-dot underline, favicon, installable web-app manifest, social metadata and skip-to-content navigation.
+- Official supplied TFN master wordmark and white-on-dark variant, matching terminal-dot underline, favicon, installable web-app manifest, social metadata and skip-to-content navigation.
 - Shared-home recommendations now apply the same follow/connect role restrictions as Discover.
 - Authenticated profile edits persist to the dedicated TFN Main profile row; unauthenticated preview edits remain browser-local.
 - A dedicated Supabase project for TFN Main in Mumbai (`ap-south-1`), separate from TFN News.
