@@ -63,7 +63,7 @@
     const [
       profiles,posts,communities,eventsList,opportunitiesList,followRows,connectionRows,
       requestRows,communityMemberships,eventRegistrations,eventWaitlist,applications,participantRows,
-      roleApplicationRows,notificationRows,blockedRows,reportRows,notificationPreferenceRows
+      roleApplicationRows,notificationRows,blockedRows,reportRows,notificationPreferenceRows,startupListingRows
     ]=await Promise.all([
       rows(client.rpc("discoverable_profiles")),
       rows(client.from("posts").select("id,author_id,body,visibility,status,created_at").eq("status","published").order("created_at",{ascending:false}).limit(60)),
@@ -86,7 +86,8 @@
       accountRoles.includes("TFN Admin")
         ?rows(client.from("reports").select("id,target_type,target_id,reason,details,status,created_at").in("status",["open","reviewing"]).order("created_at",{ascending:false}).limit(100))
         :Promise.resolve([]),
-      rows(client.from("notification_preferences").select("connection_updates,event_updates,opportunity_updates,community_updates,email_digest").eq("user_id",user.id))
+      rows(client.from("notification_preferences").select("connection_updates,event_updates,opportunity_updates,community_updates,email_digest").eq("user_id",user.id)),
+      rows(client.from("startup_listings").select("id,created_by,listing_type,name,description,category,stage,location,website,status,created_at").in("status",["published","pending_review"]).order("created_at",{ascending:false}).limit(100))
     ]);
     const postIds=posts.map(post=>post.id);
     const conversationIds=participantRows.map(row=>row.conversation_id);
@@ -207,6 +208,11 @@
       moderationReports:reportRows.map(row=>({
         id:row.id,targetType:row.target_type,targetId:row.target_id,reason:row.reason,details:row.details,
         status:row.status,createdAt:relativeTime(row.created_at)
+      })),
+      startupListings:startupListingRows.map(row=>({
+        id:row.id,createdBy:row.created_by,listingType:row.listing_type,name:row.name,description:row.description,
+        category:row.category,stage:row.stage,location:row.location,website:row.website,status:row.status,
+        createdAt:relativeTime(row.created_at),founder:personName(row.created_by),mark:(row.name||"TFN")[0].toUpperCase(),tone:"apricot",tags:[]
       }))
     };
   }
@@ -294,6 +300,26 @@
     if(error)throw error;
     return data;
   }
+
+  async function createStartupListing(item){
+    if(!client||!currentUser)throw new Error("Sign in before submitting to Launchpad.");
+    const payload={
+      created_by:currentUser.id,
+      listing_type:item.kind==="Product"?"product":"startup",
+      name:String(item.name||"").trim(),
+      description:String(item.description||"").trim(),
+      category:String(item.category||"").trim().slice(0,120),
+      stage:String(item.stage||"").trim().slice(0,60),
+      location:String(item.location||"").trim().slice(0,120),
+      website:String(item.website||"").trim().slice(0,300),
+      status:"pending_review"
+    };
+    if(payload.name.length<2||payload.description.length<10)throw new Error("Add a name and a description of at least 10 characters.");
+    const {data,error}=await client.from("startup_listings").insert(payload).select("id").single();
+    if(error)throw error;
+    return data;
+  }
+
   async function createEvent(event){
     if(!client||!currentUser)throw new Error("Sign in to create an event.");
     const format=event.format==="In person"?"in_person":event.format==="Hybrid"?"hybrid":"online";
@@ -552,7 +578,7 @@
     getAllowedRoles:allowedRoles,canUseRole,openAuthDialog:openAuth,saveProfile,refreshWorkspace,
     createPost,createComment,togglePostReaction,toggleFollow,createConnectionRequest,respondConnectionRequest,
     toggleCommunityMembership,registerEvent,cancelEvent,applyOpportunity,startConversation,sendMessage,
-    createEvent,createOpportunity,createCommunity,submitRoleApplication,reviewRoleApplication,
+    createEvent,createOpportunity,createCommunity,createStartupListing,submitRoleApplication,reviewRoleApplication,
     saveDatingProfile,expressDatingInterest,createReport,blockMember,markNotificationRead,
     markAllNotificationsRead,reviewReport,saveNotificationPreferences
   });
