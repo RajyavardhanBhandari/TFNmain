@@ -212,16 +212,34 @@ document.addEventListener("change",e=>{
  if(el.matches("[data-setting]")){const g=el.dataset.group,k=el.dataset.setting;if(g==="dating"){state.datingEnabled=el.checked;state.privacy.showDating=el.checked;}else state[g][k]=el.checked;save();toast("Preference saved in this preview.");}
  if(el.id==="profile-visibility"){state.privacy.profile=el.value;save();}
 });
+async function performLiveAction(work,successMessage,{close=false,control=null,refresh=true}={}){
+ if(!state.liveMode)return false;
+ if(!window.TFNBackend?.isLive?.()){toast("Your TFN session is not active. Sign in again.");return true;}
+ const original=control?.textContent;
+ if(control){control.disabled=true;control.setAttribute("aria-busy","true");if(original)control.textContent="Please wait…";}
+ try{
+  await work();
+  if(refresh)await window.TFNBackend.refreshWorkspace();
+  if(close)closeModal();
+  toast(successMessage);
+ }catch(error){
+  console.error("TFN live action:",error);
+  toast(error?.message||"That action could not be completed. Please try again.");
+ }finally{
+  if(control){control.disabled=false;control.removeAttribute("aria-busy");if(original)control.textContent=original;}
+ }
+ return true;
+}
 document.addEventListener("submit",e=>{
  const f=e.target;
  if(f.id==="search-form"){e.preventDefault();state.search=f.q.value.trim();setView("discover");return;}
  if(f.id==="post-form"){e.preventDefault();const text=f.post.value.trim();if(text){state.posts.unshift({id:"local-"+Date.now(),name:state.profile.name,role:state.profile.headline,time:"Just now",text,tags:["Community"],likes:0,comments:0,liked:false,saved:false});save();render();toast("Post added to this local preview.");}return;}
- if(f.dataset.form==="comment"){e.preventDefault();const p=state.posts.find(x=>x.id===f.dataset.id),text=String(f.comment.value||"").trim();if(p&&text){p.comments++;state.postComments[f.dataset.id]=state.postComments[f.dataset.id]||[];state.postComments[f.dataset.id].push({id:"cm-"+Date.now(),name:state.profile.name,text,time:"Just now"});save();render();toast("Comment published in this local preview.");}return;}
- if(f.dataset.form==="message"){e.preventDefault();const c=state.conversations.find(x=>x.id===f.dataset.id),text=f.message.value.trim();if(c&&text){c.messages.push({from:"me",text});c.preview=text;c.time="Now";save();render();}return;}
+ if(f.dataset.form==="comment"){e.preventDefault();const p=state.posts.find(x=>x.id===f.dataset.id),text=String(f.comment.value||"").trim();if(p&&text){if(state.liveMode){void performLiveAction(()=>window.TFNBackend.createComment(p.id,text),"Comment published.",{refresh:true});return;}p.comments++;state.postComments[f.dataset.id]=state.postComments[f.dataset.id]||[];state.postComments[f.dataset.id].push({id:"cm-"+Date.now(),name:state.profile.name,text,time:"Just now"});save();render();toast("Comment published in this local preview.");}return;}
+ if(f.dataset.form==="message"){e.preventDefault();const c=state.conversations.find(x=>x.id===f.dataset.id),text=String(f.message.value||"").trim();if(c&&text){if(state.liveMode){void performLiveAction(()=>window.TFNBackend.sendMessage(c.id,text),"Message sent.",{refresh:true});return;}c.messages.push({from:"me",text});c.preview=text;c.time="Now";save();render();}return;}
  if(f.id==="ask-form"){e.preventDefault();const q=f.question.value.trim(),out=document.querySelector("#ask-output");out.insertAdjacentHTML("beforeend",`<div class="ask-message mine"><div><p>${esc(q)}</p></div></div><div class="ask-message"><span>✧</span><div><b>A useful place to start</b><p>Clarify the outcome, identify the person or resource you need, and use Discover, Connect or Opportunities to move it forward. This preview does not query private member data or a live AI service.</p></div></div>`);f.reset();out.scrollTop=out.scrollHeight;return;}
  if(f.id==="role-form"){e.preventDefault();const nextRole=String(new FormData(f).get("role")||"");if(!roles[nextRole]||(window.TFNBackend?.canUseRole&&!window.TFNBackend.canUseRole(nextRole))){toast("This workspace is not assigned to your TFN account.");closeModal();return;}state.activeRole=nextRole;state.matchMode="professional";save();closeModal();setView("home");toast("Workspace changed.");return;}
  if(f.id==="profile-form"){e.preventDefault();const d=new FormData(f),updated={};for(const k of ["name","headline","location","about","website"])updated[k]=String(d.get(k)||"").trim();state.profile={...state.profile,...updated};save();closeModal();render();if(window.TFNBackend?.isAuthenticated?.()&&window.TFNBackend?.saveProfile){window.TFNBackend.saveProfile(updated).then(()=>toast("Your TFN profile is saved.")).catch(error=>{console.error("TFN profile sync:",error);toast("Saved in this browser, but server sync failed. Please retry.");});}else{toast("Profile saved in this browser preview.");}return;}
- if(f.id==="post-create-form"){e.preventDefault();const d=new FormData(f),text=String(d.get("post")||"").trim();if(text){state.posts.unshift({id:"local-"+Date.now(),name:state.profile.name,role:state.profile.headline,time:"Just now",text,tags:["Community"],likes:0,comments:0,liked:false,saved:false});save();closeModal();setView("social");toast("Published in the local preview.");}return;}
+ if(f.id==="post-create-form"){e.preventDefault();const d=new FormData(f),text=String(d.get("post")||"").trim();if(!text)return;if(state.liveMode){void performLiveAction(()=>window.TFNBackend.createPost(text),"Your post is live.",{close:true});return;}state.posts.unshift({id:"local-"+Date.now(),name:state.profile.name,role:state.profile.headline,time:"Just now",text,tags:["Community"],likes:0,comments:0,liked:false,saved:false});save();closeModal();setView("social");toast("Published in the local preview.");return;}
  if(f.id==="runway-form"){e.preventDefault();const d=new FormData(f);state.tools.cash=Number(d.get("cash"))||0;state.tools.burn=Number(d.get("burn"))||0;state.tools.team=Number(d.get("team"))||0;save();render();return;}
  if(f.id==="dilution-form"){e.preventDefault();const d=new FormData(f),pre=Number(d.get("pre")),inv=Number(d.get("investment")),pct=pre>0&&inv>=0?inv/(pre+inv)*100:0;document.querySelector("#dilution-result").innerHTML=`<strong>${pct.toFixed(1)}%</strong><span>indicative investor ownership</span>`;return;}
  if(f.id==="startup-form"){e.preventDefault();const d=new FormData(f);state.profile.company=String(d.get("company")||state.profile.company);state.profile.website=String(d.get("website")||"");save();closeModal();render();return;}
@@ -403,8 +421,10 @@ document.addEventListener("submit",function(e){
   e.preventDefault();
   const opportunityId=f.dataset.opportunityId;
   if(!opportunityId){toast("Opportunity could not be found.");return;}
+  const note=String(d.get("note")||"").trim(),link=String(d.get("link")||"").trim();
+  if(state.liveMode){void performLiveAction(()=>window.TFNBackend.applyOpportunity(opportunityId,note,link),"Application submitted successfully.",{close:true});return;}
   state.applicationSubmissions=state.applicationSubmissions||[];
-  state.applicationSubmissions.unshift({id:localId("application"),opportunityId,applicant:state.profile.name,role:state.activeRole,note:String(d.get("note")||"").trim(),link:String(d.get("link")||"").trim(),status:"Submitted",createdAt:new Date().toLocaleString()});
+  state.applicationSubmissions.unshift({id:localId("application"),opportunityId,applicant:state.profile.name,role:state.activeRole,note,link,status:"Submitted",createdAt:new Date().toLocaleString()});
   state.applied=[...new Set([...state.applied,opportunityId])];addAudit("opportunity_application_submitted",opportunityId);save();closeModal();setView("opportunities");toast("Application submitted in this local preview.");return;
  }
  if(f.id==="event-form"){
