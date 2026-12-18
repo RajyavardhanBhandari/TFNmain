@@ -812,7 +812,7 @@ using (user_id=(select auth.uid()) or (select private.is_event_host(event_id)));
 create policy opportunities_read on public.opportunities for select to authenticated
 using (created_by=(select auth.uid()) or (select private.is_opportunity_manager(id)) or (status='published' and (
   visibility in ('public','members') or (visibility='role' and required_role_key is not null and (select private.has_role(required_role_key))
-)));
+))));
 create policy opportunities_create on public.opportunities for insert to authenticated
 with check (created_by=(select auth.uid()) and status in ('draft','pending_review')
   and (organization_id is null or (select private.is_org_admin(organization_id)))
