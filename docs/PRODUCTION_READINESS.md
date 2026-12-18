@@ -5,7 +5,10 @@
 - Eight role-specific workspace navigation systems and the 33-view static frontend preview.
 - Shared shell for identity, search, profile entry point, notifications, events, communities and messages.
 - Browser-local preview workflows covering the main product journeys.
-- Mobile-responsive layout and front-end UI/render smoke tests.
+- Mobile- and tablet-responsive layout with a refreshed type scale, spacing system, stronger card hierarchy, and accessible minimum action sizes.
+- TFN master SVG wordmark and white variant, matching terminal-dot underline, favicon, installable web-app manifest, social metadata and skip-to-content navigation.
+- Shared-home recommendations now apply the same follow/connect role restrictions as Discover.
+- Authenticated profile edits persist to the dedicated TFN Main profile row; unauthenticated preview edits remain browser-local.
 - A dedicated Supabase project for TFN Main in Mumbai (`ap-south-1`), separate from TFN News.
 - Applied database baseline: 33 public tables, 9 role types and RLS on all 33 public tables.
 - Authenticated users receive only the default Startup Enthusiast role at signup; restricted roles are server-approved.
@@ -31,7 +34,7 @@
 - No pgTAP test suite or adversarial multi-user RLS acceptance suite has been run.
 - Feeds, people search, connections, event flows, communities, opportunities, inbox, Dating, media, admin review, notifications and analytics remain preview-only until connected to real database/API calls.
 - No production moderation operations, rate limits, Turnstile checks, push notifications, payment flows or backup/restore procedures have been fully exercised.
-- No full cross-browser/mobile E2E tests against the live Supabase project have been completed.
+- No full cross-browser/mobile visual QA or E2E tests against a deployed production URL have been completed. GitHub Actions verifies structure, route rendering, syntax and role/permission regressions, but does not replace device-by-device visual review.
 
 ## Release gate
 
