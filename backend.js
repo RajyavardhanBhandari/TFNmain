@@ -76,7 +76,10 @@
       rows(client.from("event_registrations").select("event_id,status").eq("user_id",user.id)),
       rows(client.from("event_waitlist_entries").select("event_id").eq("user_id",user.id)),
       rows(client.from("opportunity_applications").select("id,opportunity_id,status,note,link,created_at").eq("applicant_id",user.id)),
-      rows(client.from("conversation_participants").select("conversation_id,user_id").eq("user_id",user.id))
+      rows(client.from("conversation_participants").select("conversation_id,user_id").eq("user_id",user.id)),
+      accountRoles.includes("TFN Admin")
+        ?rows(client.from("role_applications").select("id,applicant_id,role_key,reason,status,created_at").order("created_at",{ascending:false}).limit(100))
+        :Promise.resolve([])
     ]);
     const postIds=posts.map(post=>post.id);
     const conversationIds=participantRows.map(row=>row.conversation_id);
@@ -90,6 +93,12 @@
       ?await rows(client.from("messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id",conversationIds).order("created_at",{ascending:true}))
       :[];
     const profileMap=new Map(profiles.map(profile=>[profile.user_id,profile]));
+    let verifiedOrganizations=[];
+    try{
+      verifiedOrganizations=await rows(client.from("organizations").select("id,name,organization_type").eq("verification_status","verified").eq("visibility","public").order("name").limit(200));
+    }catch(organizationError){
+      console.warn("Verified organization list unavailable:",organizationError.message);
+    }
     function personName(id){return profileMap.get(id)?.display_name||"TFN member";}
     const peopleData=profiles.filter(profile=>profile.user_id!==user.id).map(profile=>({
       id:profile.user_id,name:profile.display_name||"TFN member",
@@ -158,7 +167,13 @@
       eventWaitlists:eventWaitlist.map(row=>row.event_id),applied:applications.map(row=>row.opportunity_id),
       conversations:conversationData,activeChat:conversationData[0]?.id||"",inboxTab:"all",saved:[],
       customEvents:[],customOpportunities:[],customCommunities:[],customStartups:[],
-      applicationSubmissions:applications.map(row=>({id:row.id,opportunityId:row.opportunity_id,status:row.status,note:row.note,link:row.link}))
+      applicationSubmissions:applications.map(row=>({id:row.id,opportunityId:row.opportunity_id,status:row.status,note:row.note,link:row.link})),
+      verifiedOrganizations,roleRequests:roleApplicationRows.map(row=>({
+        id:row.id,applicantId:row.applicant_id,name:personName(row.applicant_id),
+        role:roleLabels[row.role_key]||row.role_key,reason:row.reason,
+        status:row.status.charAt(0).toUpperCase()+row.status.slice(1),
+        createdAt:relativeTime(row.created_at)
+      }))
     };
   }
   async function refreshWorkspace(){
@@ -275,14 +290,28 @@
     if(error)throw error;
     return data;
   }
-  async function submitRoleApplication(role,reason){
+  async function submitRoleApplication(role,reason,organizationId="",evidenceUrl=""){
     if(!client||!currentUser)throw new Error("Sign in to request a workspace.");
     const roleKey=Object.keys(roleLabels).find(key=>roleLabels[key]===role);
     if(!roleKey||["startup_enthusiast","tfn_admin","moderator"].includes(roleKey))throw new Error("That workspace cannot be requested through this form.");
-    if(roleKey==="e_cell")throw new Error("E-Cell requests require a verified organization and supporting evidence. Use the organization onboarding flow.");
-    const {data,error}=await client.from("role_applications").insert({applicant_id:currentUser.id,role_key:roleKey,reason:String(reason||"").trim(),evidence:{},status:"pending"}).select("id").single();
+    const evidence=String(evidenceUrl||"").trim();
+    const payload={applicant_id:currentUser.id,role_key:roleKey,reason:String(reason||"").trim(),evidence:{},status:"pending"};
+    if(roleKey==="e_cell"){
+      if(!organizationId||!evidence)throw new Error("E-Cell applications need a verified institution and a supporting evidence link.");
+      const {data:organization,error:organizationError}=await client.from("organizations").select("id").eq("id",organizationId).eq("verification_status","verified").single();
+      if(organizationError||!organization)throw new Error("Choose an institution verified by TFN before requesting E-Cell access.");
+      payload.organization_id=organizationId;
+      payload.evidence={links:[evidence]};
+    }
+    const {data,error}=await client.from("role_applications").insert(payload).select("id").single();
     if(error)throw error;
     return data;
+  }
+  async function reviewRoleApplication(applicationId,decision,note=""){
+    if(!client||!currentUser)throw new Error("Sign in to review role applications.");
+    if(!["approved","rejected"].includes(decision))throw new Error("Invalid review decision.");
+    const {error}=await client.rpc("review_role_application",{p_application_id:applicationId,p_decision:decision,p_review_note:String(note||"").trim()});
+    if(error)throw error;
   }
 
   async function loadAccount(user){
@@ -408,7 +437,7 @@
     getAllowedRoles:allowedRoles,canUseRole,openAuthDialog:openAuth,saveProfile,refreshWorkspace,
     createPost,createComment,togglePostReaction,toggleFollow,createConnectionRequest,respondConnectionRequest,
     toggleCommunityMembership,registerEvent,cancelEvent,applyOpportunity,startConversation,sendMessage,
-    createEvent,createOpportunity,createCommunity,submitRoleApplication
+    createEvent,createOpportunity,createCommunity,submitRoleApplication,reviewRoleApplication
   });
   init().catch(error=>{status("BACKEND INIT FAILED · PREVIEW","warning");console.error("TFN backend initialization:",error.message);});
 })();
