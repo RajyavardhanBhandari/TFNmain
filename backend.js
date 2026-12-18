@@ -91,9 +91,9 @@
       :[];
     const profileMap=new Map(profiles.map(profile=>[profile.user_id,profile]));
     function personName(id){return profileMap.get(id)?.display_name||"TFN member";}
-    const peopleData=profiles.map(profile=>({
+    const peopleData=profiles.filter(profile=>profile.user_id!==user.id).map(profile=>({
       id:profile.user_id,name:profile.display_name||"TFN member",
-      role:profile.headline||"TFN member",kind:profile.is_restricted?"Restricted member":"Startup Enthusiast",isRestrictedRole:Boolean(profile.is_restricted),verified:false,
+      role:profile.headline||"TFN member",kind:profile.is_restricted?"Member":"Startup Enthusiast",isRestrictedRole:Boolean(profile.is_restricted),verified:false,
       place:profile.location||"",bio:profile.about||"",tags:[],mutual:0,
       initials:(profile.display_name||"TFN").split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()
     }));
@@ -109,7 +109,7 @@
       if(reaction.user_id===user.id)ownReactions.add(reaction.post_id);
     }
     const postData=posts.map(post=>({
-      id:post.id,name:personName(post.author_id),role:profileMap.get(post.author_id)?.headline||"TFN member",
+      id:post.id,authorId:post.author_id,createdAt:post.created_at,name:personName(post.author_id),role:profileMap.get(post.author_id)?.headline||"TFN member",
       time:relativeTime(post.created_at),text:post.body,tags:[],likes:reactionCount.get(post.id)||0,
       comments:(commentMap.get(post.id)||[]).length,liked:ownReactions.has(post.id),saved:false,
       visibility:post.visibility
