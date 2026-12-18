@@ -1,0 +1,10 @@
+{
+  "name": "The Founder Nation",
+  "short_name": "TFN",
+  "description": "One connected ecosystem for startup builders.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f6f2",
+  "theme_color": "#263a30",
+  "icons": [{"src": "./assets/tfn-favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}
