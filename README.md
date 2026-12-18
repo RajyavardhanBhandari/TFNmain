@@ -21,7 +21,7 @@ TFN is one shared ecosystem with dedicated stakeholder workspaces. Every role ge
 
 The current repository is a static front-end preview with browser-local demo state.
 
-1. Clone the repository and check out the feature branch.
+1. Clone the repository and enter the TFNmain folder.
 2. From the repository root, run `python3 -m http.server 4173`.
 3. Open `http://localhost:4173`.
 4. Use the workspace switcher to inspect each stakeholder experience. Sample actions save to the current browser's local storage.
@@ -50,3 +50,16 @@ The role switcher is for design review only. Production workspaces must be provi
 - [Design system](docs/DESIGN_SYSTEM.md)
 - [Backend implementation plan](docs/BACKEND_IMPLEMENTATION_PLAN.md)
 - [Production readiness](docs/PRODUCTION_READINESS.md)
+
+## Backend foundation branch
+
+The backend foundation branch `feat/tfn-main-backend-foundation` adds:
+
+- A relational model for identity, approved roles, organizations, follows/connections, social posts, communities, events, opportunities, messages, Dating, notifications, reports and media.
+- Row-level security declarations and scoped policies on every public table.
+- Server-checked RPCs for role review, connection acceptance, event registration, conversation creation, Dating interest and mutually approved conversation-context transfer.
+- Passwordless email sign-in and authenticated profile/approved-role loading in the browser.
+- A blank, safe `tfn-config.js` that accepts only a Supabase URL and publishable key.
+- A second CI workflow for schema-boundary and JavaScript checks.
+
+**This remains a backend foundation, not a live deployment.** The SQL is not applied, no TFN Main Supabase project is connected, and content modules still use local preview data. Review [the backend setup notes](supabase/README.md) before creating a dedicated project and migration. Never connect the TFN News project.

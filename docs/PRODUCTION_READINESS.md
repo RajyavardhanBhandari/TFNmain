@@ -12,9 +12,9 @@
 
 ## Not production-ready
 
-- Authentication, recovery, MFA and session management.
+- Recovery, MFA, account deletion and complete session-management UX. Passwordless email sign-in and profile/approved-role bootstrap are scaffolded on the backend foundation branch but remain unconfigured until a dedicated project is created.
 - Database/API persistence or multi-user synchronization.
-- Server-side role, organization and membership authorization.
+- Production-wide server-side role, organization and membership authorization coverage. Core RLS policies, org ownership and review protections are drafted; they are not yet applied or live.
 - Actual connection request acceptance and warm introductions.
 - Real-time messaging, moderation, push/email notifications and file attachments.
 - Live dating/professional matching and mutual context transfer.
@@ -22,7 +22,7 @@
 - Production opportunity/application review and private attachments.
 - Organization onboarding, ownership validation and team permissions.
 - Media upload/storage, AI services, billing, analytics and admin operations.
-- A separate TFN Main backend project and deployment target.
+- A separate TFN Main backend project and deployment target. Neither is configured yet.
 
 ## Verification completed
 
@@ -34,3 +34,13 @@
 - Dating inbox visibility test: sample dating conversations stay hidden while Dating is disabled.
 
 These tests validate the front-end preview. They do not replace a browser-based end-to-end test against authenticated services.
+
+
+## Backend foundation branch status
+
+- Added a 33-table database schema draft with row-level security enabled for every public table.
+- Added role bootstrap, admin-reviewed role assignment RPC, organization owner and invitation policies, connection, event registration, conversation and Dating/context-transfer RPC foundations.
+- Added passwordless email Auth scaffolding and an approved-role workspace bridge in the frontend.
+- Added backend structure/security-boundary CI checks.
+
+These are repository changes only. No database migration has been applied, no TFN Main project keys are configured, and all content modules except identity remain preview-only. Production readiness must be re-evaluated after the migration is applied, SQL tests/advisors pass, content APIs are wired, and authenticated end-to-end security tests succeed.

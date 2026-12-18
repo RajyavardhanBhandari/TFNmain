@@ -79,3 +79,20 @@ html{scroll-behavior:smooth}body{margin:0;background:var(--paper);min-width:320p
 .review-row .btn-small{white-space:nowrap}
 [hidden]{display:none!important}
 @media(max-width:680px){.permission-note{font-size:7px}.comment-item .avatar{width:25px;height:25px;font-size:7px}.rail-person-actions .round-add{width:19px;height:19px}}
+
+/* TFN Main account/authentication overlay */
+.tfn-auth-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(24,25,22,.56);backdrop-filter:blur(5px)}
+.tfn-auth-card{position:relative;width:min(100%,460px);padding:30px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 80px rgba(0,0,0,.2)}
+.tfn-auth-card h2{font:600 28px/1.1 Georgia,serif;margin:12px 0}
+.tfn-auth-copy,.tfn-auth-footnote{font-size:12px;line-height:1.65;color:#77746c}
+.tfn-auth-footnote{font-size:10px;margin-top:18px}
+.tfn-auth-close{position:absolute;right:15px;top:14px;border:0;background:transparent;font-size:24px;color:#777}
+.tfn-auth-feedback{min-height:20px;font-size:11px;color:#8b552f}
+.tfn-auth-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
+.tfn-role-list{display:grid;gap:8px;margin-top:18px}
+.tfn-role-option{display:flex;justify-content:space-between;align-items:center;padding:14px;border:1px solid var(--line);border-radius:9px;background:#fff;text-align:left;font-size:12px;font-weight:700}
+.tfn-role-option span{font-size:10px;color:var(--orange-dark)}
+.demo-pill{border:1px solid #f1dfd0;cursor:pointer;font-family:inherit}
+.demo-pill[data-tfn-status=connected]{color:#2e6b55;background:#e9f2ec;border-color:#d6e6dc}
+.demo-pill[data-tfn-status=warning]{color:#8a512e;background:#fff0e5;border-color:#f0dac7}
+@media(max-width:680px){.tfn-auth-card{padding:24px 20px}}
