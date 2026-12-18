@@ -1189,11 +1189,9 @@ create policy startup_listings_read on public.startup_listings for select to aut
 using (created_by=(select auth.uid()) or status='published' or (select private.is_admin()));
 create policy startup_listings_create on public.startup_listings for insert to authenticated
 with check (created_by=(select auth.uid()) and status in ('draft','pending_review'));
-create policy startup_listings_owner_update on public.startup_listings for update to authenticated
-using (created_by=(select auth.uid()) and status in ('draft','pending_review'))
-with check (created_by=(select auth.uid()) and status in ('draft','pending_review'));
-create policy startup_listings_admin_update on public.startup_listings for update to authenticated
-using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy startup_listings_update on public.startup_listings for update to authenticated
+using ((select private.is_admin()) or (created_by=(select auth.uid()) and status in ('draft','pending_review')))
+with check ((select private.is_admin()) or (created_by=(select auth.uid()) and status in ('draft','pending_review')));
 drop trigger if exists startup_listings_updated_at on public.startup_listings;
 create trigger startup_listings_updated_at before update on public.startup_listings
 for each row execute function private.set_updated_at();
